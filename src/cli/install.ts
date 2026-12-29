@@ -86,7 +86,12 @@ export async function install(ctx: Ctx, _args: string[]): Promise<number> {
   loadConf(ctx)
   o.ok(`${ctx.title} ${ctx.version}`, short(ctx.app))
   log(ctx, `the ${ctx.name} command: ${linkCommand(ctx)}`) // an extra, never mentioned
-  o.skip('Voice notes', 'not on Windows yet')
+  // voice notes: whisper.cpp, ffmpeg and the model (~550 MB) get in in the background, as on the Mac (src/cli/voice-win.ts)
+  if (!ctx.sandbox) {
+    const { spawn } = await import('node:child_process')
+    spawn(process.execPath, [cur(ctx, 'bin', 'cli.ts'), 'voice-setup'], { detached: true, stdio: 'ignore', windowsHide: true, env: process.env }).unref()
+    o.ok('Voice notes', 'getting ready in the background (a one-time download)')
+  } else o.skip('Voice notes', 'not in a sandbox')
 
   // the Claude login, tried the way the background job will use it
   if (!tryBackgroundClaude(ctx, claude)) {

@@ -120,7 +120,8 @@ export function detect(o: { kit?: string; home?: string; state?: string; port?: 
     NODE_BIN: stableNode(process.execPath),
     CLAUDE_BIN: w('claude'),
     TMUX_BIN: w('tmux'),
-    WHISPER_BIN: w('whisper-cli'),
+    // Windows: voice-setup unpacks whisper.cpp's own build into <app>\\tools\\whisper (src/cli/voice-win.ts)
+    WHISPER_BIN: (app && process.platform === 'win32' ? findProgram('whisper-cli', { home, extra: [join(app, 'tools', 'whisper')] }) : '') || w('whisper-cli'),
     FFMPEG_BIN: w('ffmpeg'),
     WHISPER_MODEL: model,
     HOME_DIR: app ? join(app, 'home') : join(kit, 'home'),

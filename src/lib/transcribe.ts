@@ -4,9 +4,9 @@
 import { execFile } from 'node:child_process'
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import { promisify } from 'node:util'
-import { findBin } from './paths.ts'
+import { APP_DIR, findBin } from './paths.ts'
 import { PRODUCT } from './product.ts'
 
 const run = promisify(execFile)
@@ -16,8 +16,10 @@ export const DEFAULT_WHISPER_MODEL = join(homedir(), 'models', 'whisper', 'ggml-
 const MODELS = [process.env.CLAUDE_WA_WHISPER_MODEL, DEFAULT_WHISPER_MODEL].filter(Boolean) as string[]
 
 function find(bin: string, envVar: string): string | null {
-  const p = findBin(bin, envVar)
-  return p.includes('/') && existsSync(p) ? p : null
+  // Windows: voice-setup unpacks whisper.cpp into <app>\tools\whisper (src/cli/voice-win.ts), found there at once
+  const own = process.platform === 'win32' && APP_DIR ? [join(APP_DIR, 'tools', 'whisper', `${bin}.exe`)] : []
+  const p = findBin(bin, envVar, own)
+  return isAbsolute(p) && existsSync(p) ? p : null
 }
 
 /**
@@ -25,22 +27,26 @@ function find(bin: string, envVar: string): string | null {
  * the first voice note can come before they are in (FR-7 in the fresh-user stories, 12 Dec 2026). `why`: what is
  * missing, as `<name> voice-setup` noted it in <state>/voice-setup.json ("no-homebrew", "download") or "downloading".
  */
-export function voiceReady(stateDir?: string, now = Date.now()): { ready: boolean; why?: 'no-homebrew' | 'download' | 'downloading' | 'not-set-up' } {
+export function voiceReady(stateDir?: string, now = Date.now()): { ready: boolean; why?: 'no-homebrew' | 'no-winget' | 'download' | 'downloading' | 'not-set-up' } {
   const model = MODELS.find(m => existsSync(m))
   if (model && find('whisper-cli', 'CLAUDE_WA_WHISPER_BIN') && find('ffmpeg', 'CLAUDE_WA_FFMPEG_BIN')) return { ready: true }
   // "still getting ready" only while a voice setup really runs (it notes "running" when it starts); an install from
   // before that note, or a setup that stopped, gets the line with something to do
-  let why: 'no-homebrew' | 'download' | 'downloading' | 'not-set-up' = 'not-set-up'
+  let why: 'no-homebrew' | 'no-winget' | 'download' | 'downloading' | 'not-set-up' = 'not-set-up'
   try {
     const d = stateDir ? JSON.parse(readFileSync(join(stateDir, 'voice-setup.json'), 'utf8')) : null
-    if (d?.why === 'no-homebrew' || d?.why === 'download') why = d.why
+    if (d?.why === 'no-homebrew' || d?.why === 'no-winget' || d?.why === 'download') why = d.why
     else if (d?.why === 'running') why = now - Date.parse(d.at ?? '') < 3 * 3600_000 ? 'downloading' : 'download'
   } catch {}
   return { ready: false, why }
 }
 
 /** Her line when a voice note comes before voice notes work (the bridge says it, no model). */
-export const VOICE_NOT_READY = (why?: string): string => why === 'no-homebrew'
+export const VOICE_NOT_READY = (why?: string): string => process.platform === 'win32'
+  ? why === 'downloading'
+    ? 'Voice notes are still getting ready on this PC (a one-time download). Type it for now, please.'
+    : `Voice notes aren't working on this PC yet${why === 'download' ? ': their download didn\'t finish' : why === 'no-winget' ? ': they need Windows\'s App Installer (winget)' : ''}. Type it for now. At your PC, ask Claude: set up ${PRODUCT.title}'s voice notes.`
+  : why === 'no-homebrew'
   ? `I can't listen to voice notes on this Mac yet: they need Homebrew, the usual installer for Mac tools. Type it for now. At your Mac, ask Claude: set up ${PRODUCT.title}'s voice notes.`
   : why === 'download'
     ? `Voice notes aren't working on this Mac yet: their download didn't finish. Type it for now. At your Mac, ask Claude: set up ${PRODUCT.title}'s voice notes.`
