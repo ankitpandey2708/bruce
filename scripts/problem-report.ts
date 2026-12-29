@@ -6,7 +6,7 @@
 // --root is the failed version's folder (only places inside it are read); each --log is read from BYTE on (where the
 // step began) up to TO (where it ended). Prints one line for the update's log: what was sent, or why not.
 
-import { execFileSync } from 'node:child_process'
+import { macosVersion } from '../src/platform/device.ts'
 import { holdBack, readLogArg, remember, sendProblem, signature, type Problem } from '../src/lib/problem-report.ts'
 
 const args = process.argv.slice(2)
@@ -14,8 +14,7 @@ const one = (name: string) => { const i = args.indexOf(name); return i >= 0 ? ar
 const logs = args.flatMap((a, i) => (a === '--log' ? [args[i + 1] ?? ''] : a.startsWith('--log=') ? [a.slice(6)] : [])).filter(Boolean)
 
 const url = one('--url'), state = one('--state'), root = one('--root')
-let macos = ''
-try { macos = execFileSync('/usr/bin/sw_vers', ['-productVersion'], { encoding: 'utf8', timeout: 5000 }).trim() } catch {}
+const macos = macosVersion()
 const text = logs.map(readLogArg).join('\n')
 const p: Problem = {
   version: one('--to'),

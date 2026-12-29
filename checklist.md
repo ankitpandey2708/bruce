@@ -49,7 +49,7 @@ Work happens on `main`. No design or plan documents: this file is the record of 
 21. [x] `presence.ts`: at the computer = this session on the console, not locked (no LogonUI), input within 5 min (`GetLastInputInfo`); boot time from `Win32_OperatingSystem`; `atMac` and `bootTime` in `src/lib/mac.ts` use it
 22. [x] `notify.ts`: osascript / Windows toast (PowerShell app id; title and text via environment, never in the script); `notifyMac` uses it
 23. [x] `bins.ts`: `findProgram` (macOS: ~/.local/bin, Homebrew, PATH; Windows: ~/.local/bin, npm, scoop, winget, Node, PATH, as .exe/.cmd/.bat), npm `.cmd` wrappers followed to the `.exe` they start (node cannot start a `.cmd` without a shell), `joinPath` with the right separator; used by `findBin`, `CLAUDE_BIN` and the child PATH, `which` and `servicePath` in setup, codex
-24. [ ] `device.ts`: "Mac"/"PC" wording, OS version, minimum version (`sw_vers` uses)
+24. [x] `device.ts`: `deviceWord()` ("Mac"/"PC"), `macosVersion()` (watchdog and problem report use it), `windowsBuild()`, `MIN_WINDOWS_BUILD` 19044 (checked by setup, task 42)
 25. [ ] `net`: replace `scutil -r` in `scripts/signals.ts` with a DNS lookup and TCP connect
 
 ### Clean stop and restart (SIGTERM ends a process at once on Windows)

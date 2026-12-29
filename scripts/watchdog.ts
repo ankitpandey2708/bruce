@@ -17,6 +17,7 @@
 // send_timeout, history_copy_timeout).
 
 import { appendFileSync, closeSync, existsSync, openSync, readFileSync, readSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { macosVersion } from '../src/platform/device.ts'
 import { basename, dirname, join } from 'node:path'
 import { IDLE_ROLLOVER_MS, decideRollover, paneBusy, processBusy, type Signals } from '../src/lib/idle.ts'
 import { BRIDGE_STOPPED, UNPICKED_MS, type WatchState, bridgeStopped, decideWatch, emptyState } from '../src/lib/watchdog.ts'
@@ -36,7 +37,6 @@ import { isOn, readSettings } from '../src/lib/features.ts'
 import { KIT_DIR, STANDIN } from '../src/lib/paths.ts'
 import { type Break, type BreakState, decideBreaks } from '../src/lib/break-report.ts'
 import { forget, holdBack, problemShape, remember, sendProblem, sentKey, type Problem } from '../src/lib/problem-report.ts'
-import { execFileSync } from 'node:child_process'
 import {
   STATE_DIR, TRANSCRIPTS, bridgeDb, freshChatOn, bridgeHealth, bridgePost, capturePane, claudeCommand, descendants, newestJsonl,
   transcriptTail, networkReachable, processList, readCursor, readHeartbeat, readIntended, readRollovers, tmuxSession, transcriptsMention,
@@ -100,12 +100,6 @@ function breakUrl(): string | null {
 }
 function ownVersion(): string {
   try { return String(JSON.parse(readFileSync(join(KIT_DIR, 'package.json'), 'utf8')).version ?? '') } catch { return '' }
-}
-function macosVersion(): string {
-  try {
-    const v = execFileSync('/usr/bin/sw_vers', ['-productVersion'], { encoding: 'utf8', timeout: 5000 }).trim()
-    return /^\d{1,2}(?:\.\d{1,2}){0,2}$/.test(v) ? v : ''
-  } catch { return '' }
 }
 /** bytes [from, to) of a file, read in place (bridge.log is never rotated: never the whole file each tick) */
 function readRange(file: string, from: number, to: number): string {
