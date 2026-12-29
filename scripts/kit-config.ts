@@ -37,6 +37,7 @@ import { TOOLS } from '../src/channel.ts'
 export const OWN_TOOLS = [...TOOLS.map(t => t.name), 'draft_messages', 'show_draft', 'draft_status']
 import { createServer } from 'node:net'
 import { tilde, trimSep } from '../src/platform/pathText.ts'
+import { makePrivate } from '../src/platform/privateDir.ts'
 
 export const KIT = trimSep(fileURLToPath(new URL('..', import.meta.url)))
 export const CONFIG_FILE = 'config.env'
@@ -490,7 +491,7 @@ export function sessionConf(s: KitSettings): string {
 }
 
 export function writeFiles(c: KitConfig): string[] {
-  mkdirSync(c.CLAUDE_WA_STATE, { recursive: true, mode: 0o700 })
+  makePrivate(c.CLAUDE_WA_STATE) // its tokens and WhatsApp login: only he gets in (on Windows, its access list)
   if (!existsSync(join(c.CLAUDE_WA_STATE, SETTINGS_FILE))) writeSettings(c.CLAUDE_WA_STATE, readSettings(c.CLAUDE_WA_STATE))
   const s = readSettings(c.CLAUDE_WA_STATE)
   const home = c.HOME_DIR || join(c.KIT_DIR, 'home')

@@ -233,7 +233,8 @@ export class ClaudeAuth {
     let why = 'no token file: using his Claude Code login'
     try {
       if (existsSync(this.path)) {
-        if ((statSync(this.path).mode & 0o077) !== 0) chmodSync(this.path, 0o600)
+        // Windows reports no real mode bits (0o666): the state folder's access list keeps others out there
+        if (process.platform !== 'win32' && (statSync(this.path).mode & 0o077) !== 0) chmodSync(this.path, 0o600)
         token = cleanToken(readFileSync(this.path, 'utf8'))
         why = token ? 'token file' : 'token file does not hold a token from claude setup-token: using his Claude Code login'
       }
