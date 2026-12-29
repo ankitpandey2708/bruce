@@ -45,9 +45,9 @@ Work happens on `main`. No design or plan documents: this file is the record of 
 17. [x] `scripts/supervise.ts`: Windows keep-alive like launchd (always / on failure / once, throttle, output to the job log, its own lines to `services.log`)
 18. [x] Callers switched: `src/bridge.ts` (people job, browser job), `scripts/browser.ts` (pause/resume/start), `scripts/features.ts` (restart after a switch); `src/lib/launchd.ts` removed
 19. [x] `secrets.ts`: `readSecret` / `saveSecret` / `deleteSecret` (`security` on macOS, input on stdin so the value never shows in `ps`; `@napi-rs/keyring` on Windows); the Claude token reader (`src/lib/reactpick.ts`, `scripts/watchdog.ts`) uses it. `run-session.sh` moves with task 30
-20. [ ] `keepAwake.ts`: `caffeinate` / `SetThreadExecutionState` child (`src/lib/mac.ts` KeepAwake, `src/bridge.ts` EA mode)
-21. [ ] `presence.ts`: idle time, screen locked, boot time (`src/lib/mac.ts` `atMac`, `bootTime`)
-22. [ ] `notify.ts`: `osascript` / Windows toast (`src/lib/mac.ts` `notifyMac`)
+20. [x] `keepAwake.ts`: `caffeinate -s -w` on macOS; on Windows a hidden PowerShell holding `SetThreadExecutionState(ES_CONTINUOUS|ES_SYSTEM_REQUIRED)` until the bridge ends (tested: it ends with its owner). Windows difference: it also holds on battery (caffeinate `-s` only on AC)
+21. [x] `presence.ts`: at the computer = this session on the console, not locked (no LogonUI), input within 5 min (`GetLastInputInfo`); boot time from `Win32_OperatingSystem`; `atMac` and `bootTime` in `src/lib/mac.ts` use it
+22. [x] `notify.ts`: osascript / Windows toast (PowerShell app id; title and text via environment, never in the script); `notifyMac` uses it
 23. [ ] `bins.ts`: find node/claude/tmux/whisper/ffmpeg (`src/lib/paths.ts` `findBin`, `src/lib/reactpick.ts` CLAUDE_BIN, `scripts/kit-config.ts` `which`/`detect`); `.exe`/`.cmd`, `path.delimiter`
 24. [ ] `device.ts`: "Mac"/"PC" wording, OS version, minimum version (`sw_vers` uses)
 25. [ ] `net`: replace `scutil -r` in `scripts/signals.ts` with a DNS lookup and TCP connect

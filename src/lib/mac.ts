@@ -11,6 +11,9 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { keepAwakeCommand } from '../platform/keepAwake.ts'
+import { notify } from '../platform/notify.ts'
+import { bootTime as platformBootTime, winPresence } from '../platform/presence.ts'
 
 const run = (cmd: string, args: string[], timeoutMs = 5000): Promise<string | null> => new Promise(r => {
   execFile(cmd, args, { timeout: timeoutMs, encoding: 'utf8', maxBuffer: 4 << 20 }, (e, out) => r(e ? null : out))
@@ -45,6 +48,14 @@ export type AtMac = { at: boolean; why: string }
 export async function atMac(env: NodeJS.ProcessEnv = process.env): Promise<AtMac> {
   if (env.CLAUDE_WA_AT_MAC === '1') return { at: true, why: 'set' }
   if (env.CLAUDE_WA_AT_MAC === '0') return { at: false, why: 'set' }
+  if (process.platform === 'win32') {
+    const p = winPresence()
+    if (!p) return { at: false, why: 'idle time unknown' }
+    if (!p.onConsole) return { at: false, why: 'another login is on the screen, or none' }
+    if (p.locked) return { at: false, why: 'the screen is locked' }
+    if (p.idleS == null) return { at: false, why: 'idle time unknown' }
+    return p.idleS <= AT_MAC_IDLE_S ? { at: true, why: `idle ${p.idleS} s` } : { at: false, why: `idle ${Math.round(p.idleS / 60)} min` }
+  }
   const uid = process.getuid?.() ?? -1
   const [hid, root] = await Promise.all([run('/usr/sbin/ioreg', ['-c', 'IOHIDSystem', '-d', '4', '-r', '-k', 'HIDIdleTime']), run('/usr/sbin/ioreg', ['-n', 'Root', '-d1'])])
   const c = root ? parseConsole(root, uid) : null
@@ -57,7 +68,7 @@ export async function atMac(env: NodeJS.ProcessEnv = process.env): Promise<AtMac
 
 /** One notification on the Mac (osascript's own; it controls no other app, so macOS asks nothing). */
 export function notifyMac(title: string, text: string): Promise<boolean> {
-  return run('/usr/bin/osascript', ['-e', 'on run argv', '-e', 'display notification (item 2 of argv) with title (item 1 of argv)', '-e', 'end run', title, text], 10_000).then(o => o != null)
+  return notify(title, text) // a toast on Windows (src/platform/notify.ts)
 }
 
 // ---------------------------------------------------------------------------------------------------- her two switches
@@ -88,7 +99,8 @@ export class KeepAwake {
     const on = readSwitch(this.o.stateDir, KEEP_AWAKE_FILE).on
     if (on && !this.holding) {
       try {
-        const c = (this.o.spawnFn ?? spawn)('/usr/bin/caffeinate', ['-s', '-w', String(this.o.pid ?? process.pid)], { stdio: 'ignore' })
+        const [cmd, args] = keepAwakeCommand(this.o.pid ?? process.pid) // caffeinate on macOS, a sleep request on Windows
+        const c = (this.o.spawnFn ?? spawn)(cmd, args, { stdio: 'ignore', windowsHide: true })
         c.on('error', () => { if (this.child === c) this.child = null })
         c.on('exit', () => { if (this.child === c) this.child = null })
         this.child = c
@@ -124,11 +136,7 @@ export const AWAKE_ON = 'Done. Your Mac stays awake while it is plugged in, so I
 export const AWAKE_OFF = 'OK. Your Mac sleeps as usual again, and I answer only while it is awake.'
 
 /** The Mac's start time (seconds), so "once per Mac start" can be told apart from a bridge restart. */
-export async function bootTime(): Promise<number | null> {
-  const o = await run('/usr/sbin/sysctl', ['-n', 'kern.boottime'])
-  const m = o?.match(/sec\s*=\s*(\d+)/)
-  return m ? Number(m[1]) : null
-}
+export const bootTime = (): Promise<number | null> => platformBootTime()
 
 export const WHATSAPP_APP = '/Applications/WhatsApp.app'
 
