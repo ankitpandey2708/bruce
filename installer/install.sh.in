@@ -2,36 +2,38 @@
 # @@TITLE@@ installer: fetches the newest release, checks it, and hands over to the program's own setup
 # (a short first run in this terminal: your Mac, WhatsApp, one optional switch).
 #
-#   gh release download -R @@REPO@@ -p install.sh -O - | bash
+#   curl -fsSL @@RELEASES@@/latest/download/install.sh | bash
 #
-# Made by scripts/release.sh from installer/install.sh.in (the name comes from product.json).
+# Made by scripts/pack.ts from installer/install.sh.in. Releases are public and built (the code repo is private).
 # Keys are read from the terminal itself, never from standard input (which is this script).
 # With no terminal (an agent runs it) the setup prints plain lines and asks nothing.
 set -euo pipefail
 NAME="@@NAME@@"
-REPO="@@REPO@@"
+RELEASES="@@RELEASES@@"
 HOMEVAR="$(printf '%s' "$NAME" | tr 'a-z-' 'A-Z_')_HOME"
 APP="${!HOMEVAR:-$HOME/.$NAME}"
 say() { printf '%s\n' "$*"; }
 fail() { printf '%s install: %s\n' "$NAME" "$*" >&2; exit 1; }
+get() {  # https only (a stand-in on this Mac in the tests)
+  case "$RELEASES" in http://127.0.0.1:*) /usr/bin/curl -fsSL --connect-timeout 10 "$@" ;; *) /usr/bin/curl -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 10 "$@" ;; esac
+}
 
-[ "$(uname -s)" = Darwin ] || fail "it runs on a Mac only"
-command -v gh >/dev/null || fail "the GitHub command is missing: brew install gh, then gh auth login"
+[ "$(uname -s)" = Darwin ] || fail "this line is for a Mac (on Windows: irm $RELEASES/latest/download/install.ps1 | iex)"
 VERVAR="$(printf '%s' "$NAME" | tr 'a-z-' 'A-Z_')_VERSION"
 WANT="${!VERVAR:-}"
-if [ -n "$WANT" ]; then TAG="v${WANT#v}"
-else TAG="$(gh api "repos/$REPO/releases?per_page=20" --jq '[.[] | select(.draft == false and .prerelease == false)] | .[0].tag_name' 2>/dev/null || true)"; fi
-[ -n "$TAG" ] && [ "$TAG" != null ] || fail "no release found in $REPO (or no access to it: ask for an invite)"
-STATUS="$(gh api "repos/$REPO/compare/$TAG...main" --jq .status 2>/dev/null || true)"
-[ "$STATUS" = ahead ] || [ "$STATUS" = identical ] || fail "release $TAG was not built from main; not installing it"
-V="${TAG#v}"
+if [ -n "$WANT" ]; then BASE="$RELEASES/download/v${WANT#v}"; else BASE="$RELEASES/latest/download"; fi
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+get -o "$TMP/latest.json" "$BASE/latest.json" || fail "could not reach the releases ($RELEASES)"
+V="$(/usr/bin/plutil -extract version raw -o - "$TMP/latest.json" 2>/dev/null || true)"
+FILE="$(/usr/bin/plutil -extract file raw -o - "$TMP/latest.json" 2>/dev/null || true)"
+INTEGRITY="$(/usr/bin/plutil -extract integrity raw -o - "$TMP/latest.json" 2>/dev/null || true)"
+[[ $V =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $FILE =~ ^[a-z0-9][a-z0-9.-]*\.tgz$ && $INTEGRITY =~ ^sha512-[A-Za-z0-9+/]+=*$ ]] || fail "the release list does not look right; nothing installed"
 say "Fetching ${NAME} ${V}..."
-gh release download "$TAG" -R "$REPO" -D "$TMP" -p "$NAME-$V.tar.gz" -p "$NAME-$V.tar.gz.sha256" >/dev/null || fail "download failed"
-EXPECT="$(cut -d' ' -f1 < "$TMP/$NAME-$V.tar.gz.sha256")"
-GOT="$(shasum -a 256 "$TMP/$NAME-$V.tar.gz" | cut -d' ' -f1)"
-[ "$EXPECT" = "$GOT" ] || fail "the download does not match its published checksum; nothing installed"
-if tar -tzf "$TMP/$NAME-$V.tar.gz" | grep -qE '(^/|(^|/)\.\.(/|$))'; then fail "the release has an unsafe path; nothing installed"; fi
+get -o "$TMP/$FILE" "$RELEASES/download/v$V/$FILE" || fail "download failed"
+GOT512="sha512-$(/usr/bin/shasum -a 512 "$TMP/$FILE" | cut -d' ' -f1 | /usr/bin/xxd -r -p | /usr/bin/base64)"
+[ "$GOT512" = "$INTEGRITY" ] || fail "the download does not match its published checksum; nothing installed"
+GOT="$(shasum -a 256 "$TMP/$FILE" | cut -d' ' -f1)"
+if tar -tzf "$TMP/$FILE" | grep -qE '(^/|(^|/)\.\.(/|$))'; then fail "the release has an unsafe path; nothing installed"; fi
 # The name and the folder must be ours to use, before anything is written: another program may be called the same
 # (Bruce is also a Mac launcher app) or keep its own ~/.<name> folder. Never replace or touch those.
 SBVAR="$(printf '%s' "$NAME" | tr 'a-z-' 'A-Z_')_SANDBOX"
@@ -50,11 +52,13 @@ if [ -f "$APP/versions/$V/.release-sha256" ] && [ "$(cat "$APP/versions/$V/.rele
   say "${NAME} ${V} is already here; checking the rest of the setup."   # never replaces the version that is running
 else
   STAGE="$APP/versions/.stage-$V"; rm -rf "$STAGE"; mkdir -p "$STAGE"
-  tar -xzf "$TMP/$NAME-$V.tar.gz" -C "$STAGE"
+  tar -xzf "$TMP/$FILE" -C "$STAGE"
   [ -d "$STAGE/$NAME-$V" ] || fail "the release has no $NAME-$V folder"
   rm -rf "$APP/versions/$V"; mv "$STAGE/$NAME-$V" "$APP/versions/$V"; rm -rf "$STAGE"
   printf '%s\n' "$GOT" > "$APP/versions/$V/.release-sha256"
 fi
+NSVAR="$(printf '%s' "$NAME" | tr 'a-z-' 'A-Z_')_NO_SETUP"
+if [ -n "${!NSVAR:-}" ]; then say "unpacked $NAME $V"; exit 0; fi   # tests only: stop here, with the release checked and in place
 code=0
 if { : </dev/tty; } 2>/dev/null; then
   /bin/zsh "$APP/versions/$V/bin/cli" install </dev/tty || code=$?

@@ -1,0 +1,97 @@
+# @@TITLE@@ installer for Windows: gets Node 24 if it is missing, fetches the newest release, checks it, and hands over
+# to the program's own setup (a short first run in this window: your PC, WhatsApp, one optional switch).
+#
+#   irm @@RELEASES@@/latest/download/install.ps1 | iex
+#
+# Made by scripts/pack.ts from installer/install.ps1.in. Claude Code and psmux come with the program's own setup.
+# <NAME>_VERSION=0.1.0 installs that version instead of the newest.
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is many times slower with its progress bar
+& {
+  $Name = '@@NAME@@'
+  $Releases = '@@RELEASES@@'
+  $Up = $Name.ToUpper().Replace('-', '_')
+  $App = [Environment]::GetEnvironmentVariable("${Up}_HOME"); if (-not $App) { $App = Join-Path $env:USERPROFILE ".$Name" }
+  function Say($s) { Write-Host $s }
+  function Fail($s) { Write-Host "$Name install: $s" -ForegroundColor Red; throw "$Name install: $s" }
+
+  if ([Environment]::OSVersion.Version.Build -lt 19041) { Fail 'it needs Windows 10 (2004) or Windows 11' }
+  [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+  $Sys32 = Join-Path $env:SystemRoot 'System32'
+
+  # Node 24 or newer: the one on PATH, else the newest 24.x from nodejs.org into the app's folder (no admin needed),
+  # its SHA-256 checked against nodejs.org's published list
+  $Node = $null
+  $c = Get-Command node -ErrorAction SilentlyContinue
+  if ($c) { $nv = (& $c.Source -p 'process.versions.node' 2>$null); if ($nv -and [int]($nv.Split('.')[0]) -ge 24) { $Node = $c.Source } }
+  if (-not $Node) {
+    $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'x64' }
+    Say 'Getting Node 24...'
+    $sums = (Invoke-WebRequest -UseBasicParsing 'https://nodejs.org/dist/latest-v24.x/SHASUMS256.txt').Content
+    $line = ($sums -split "`n") | Where-Object { $_ -match "  (node-v24\.\d+\.\d+-win-$arch\.zip)$" } | Select-Object -First 1
+    if (-not $line) { Fail 'could not find Node 24 for this PC on nodejs.org' }
+    $want, $zip = ($line.Trim() -split '\s+')
+    $tmpn = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid().ToString('N')); New-Item -ItemType Directory $tmpn | Out-Null
+    try {
+      Invoke-WebRequest -UseBasicParsing "https://nodejs.org/dist/latest-v24.x/$zip" -OutFile (Join-Path $tmpn $zip)
+      if ((Get-FileHash -Algorithm SHA256 (Join-Path $tmpn $zip)).Hash.ToLower() -ne $want.ToLower()) { Fail 'the Node download does not match its published checksum; nothing installed' }
+      New-Item -ItemType Directory -Force (Join-Path $App 'node') | Out-Null
+      & (Join-Path $Sys32 'tar.exe') -xf (Join-Path $tmpn $zip) -C (Join-Path $App 'node')
+      if ($LASTEXITCODE -ne 0) { Fail 'could not unpack Node' }
+      $Node = Join-Path $App "node\$($zip -replace '\.zip$','')\node.exe"
+    } finally { Remove-Item -Recurse -Force $tmpn -ErrorAction SilentlyContinue }
+  }
+
+  # which release: the newest, or the one asked for
+  $want = [Environment]::GetEnvironmentVariable("${Up}_VERSION")
+  $base = if ($want) { "$Releases/download/v$($want.TrimStart('v'))" } else { "$Releases/latest/download" }
+  $latest = Invoke-RestMethod -UseBasicParsing "$base/latest.json"
+  $V = [string]$latest.version; $File = [string]$latest.file; $Integrity = [string]$latest.integrity
+  if ($V -notmatch '^\d+\.\d+\.\d+$' -or $File -notmatch '^[a-z0-9][a-z0-9.-]*\.tgz$' -or $Integrity -notmatch '^sha512-[A-Za-z0-9+/]+=*$') { Fail 'the release list does not look right; nothing installed' }
+
+  # the name and the folder must be ours to use, before anything is written
+  # (tests: <NAME>_SANDBOX is the test's folder; a command outside it is this machine's own, not the test's)
+  $Sandbox = [Environment]::GetEnvironmentVariable("${Up}_SANDBOX")
+  $cmd = Get-Command $Name -ErrorAction SilentlyContinue
+  if ($cmd -and $Sandbox -and -not $cmd.Source.StartsWith($Sandbox, [StringComparison]::OrdinalIgnoreCase)) { $cmd = $null }
+  if ($cmd -and $cmd.Source -and -not ((Get-Content -Raw $cmd.Source -ErrorAction SilentlyContinue) -like "*$App*")) {
+    Fail "this PC already has a command called $Name ($($cmd.Source)). It is not replaced: rename or remove it, then run this again"
+  }
+  if ((Test-Path $App) -and -not (Test-Path (Join-Path $App 'install-state.json')) -and -not (Get-ChildItem (Join-Path $App 'versions\*\.release-sha256') -ErrorAction SilentlyContinue) -and -not (Test-Path (Join-Path $App 'node'))) {
+    Fail "$App already exists and is not from an earlier install of $Name; it is left as it is (move it, then run this again)"
+  }
+
+  $tmp = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid().ToString('N')); New-Item -ItemType Directory $tmp | Out-Null
+  try {
+    Say "Fetching $Name $V..."
+    $tgz = Join-Path $tmp $File
+    Invoke-WebRequest -UseBasicParsing "$Releases/download/v$V/$File" -OutFile $tgz
+    $sha = [Security.Cryptography.SHA512]::Create()
+    $fs = [IO.File]::OpenRead($tgz); try { $got = 'sha512-' + [Convert]::ToBase64String($sha.ComputeHash($fs)) } finally { $fs.Dispose() }
+    if ($got -ne $Integrity) { Fail 'the download does not match its published checksum; nothing installed' }
+    $tar = Join-Path $Sys32 'tar.exe'
+    $bad = (& $tar -tzf $tgz) | Where-Object { $_ -match '(^/|^[A-Za-z]:|(^|/)\.\.(/|$))' }
+    if ($bad) { Fail 'the release has an unsafe path; nothing installed' }
+    $versions = Join-Path $App 'versions'; New-Item -ItemType Directory -Force $versions | Out-Null
+    $dest = Join-Path $versions $V
+    $sha256 = (Get-FileHash -Algorithm SHA256 $tgz).Hash.ToLower()
+    $mark = Join-Path $dest '.release-sha256'
+    if ((Test-Path $mark) -and ((Get-Content -Raw $mark).Trim() -eq $sha256)) {
+      Say "$Name $V is already here; checking the rest of the setup."
+    } else {
+      $stage = Join-Path $versions ".stage-$V"; Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue; New-Item -ItemType Directory $stage | Out-Null
+      & $tar -xzf $tgz -C $stage
+      if ($LASTEXITCODE -ne 0) { Fail 'could not unpack the release' }
+      if (-not (Test-Path (Join-Path $stage "$Name-$V"))) { Fail "the release has no $Name-$V folder" }
+      Remove-Item -Recurse -Force $dest -ErrorAction SilentlyContinue
+      Move-Item (Join-Path $stage "$Name-$V") $dest; Remove-Item -Recurse -Force $stage
+      Set-Content -NoNewline -Path $mark -Value $sha256
+    }
+  } finally { Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue }
+
+  # tests only: stop here, with the release checked and in place
+  if ([Environment]::GetEnvironmentVariable("${Up}_NO_SETUP")) { Say "unpacked $Name $V"; return }
+  # the program's own setup, in this window
+  & $Node (Join-Path $dest 'bin\cli.ts') install
+  $global:LASTEXITCODE = $LASTEXITCODE
+}

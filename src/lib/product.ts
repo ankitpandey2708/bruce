@@ -20,9 +20,24 @@ export type Product = { name: string; title: string; repo?: string; npm: string;
 
 const ROOT = trimSep(fileURLToPath(new URL('../..', import.meta.url)))
 
+/**
+ * No product.json: these. Releases come from a public repo that holds only built releases (scripts/pack.ts,
+ * scripts/release.ts); the code repo itself stays private. Its layout is the one the updater reads:
+ * latest/download/latest.json, download/v<version>/<file>.
+ */
+const RELEASES_REPO = 'https://github.com/ankitpandey2708/bruce-releases'
+const DEFAULT_PRODUCT = {
+  name: 'bruce', npm: 'getbruce',
+  releases: `${RELEASES_REPO}/releases`,
+  install: `${RELEASES_REPO}/releases/latest/download/install.sh`,
+}
+
+/** Where releases are, laid out like a GitHub repo's releases. */
+export const releasesUrl = (p: Product = PRODUCT): string => p.releases ?? ''
+
 export function readProduct(root = ROOT): Product {
   const file = join(root, 'product.json')
-  const j = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { name: 'bruce', npm: 'getbruce' }   // no product.json: the defaults
+  const j = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : DEFAULT_PRODUCT   // no product.json: the defaults
   if (!/^[a-z][a-z0-9-]{1,30}$/.test(j.name)) throw new Error('product.json: name must be a short lowercase word')
   if (j.repo != null && !/^[\w.-]+\/[\w.-]+$/.test(j.repo)) throw new Error('product.json: repo must be owner/name')
   if (!/^(@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/.test(j.npm ?? '') || String(j.npm).length > 214) throw new Error('product.json: npm must be an npm package name (lowercase, optional @scope/)')
