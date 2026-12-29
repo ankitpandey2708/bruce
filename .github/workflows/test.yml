@@ -1,6 +1,7 @@
 name: test
 
-# Windows runs on every push; macOS (about 10x the cost of a Linux minute in a private repo) only on main and by hand.
+# Tests on Windows and macOS. On main, once both pass, a version not released yet is published (scripts/release.ts --ci):
+# releasing = raise the version in package.json and push.
 on:
   push:
   pull_request:
@@ -47,3 +48,24 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+
+  release:
+    needs: [windows, macos]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: windows-latest   # where the build is proven (scripts/pack.ts)
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node scripts/release.ts --ci
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
