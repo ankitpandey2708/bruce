@@ -49,7 +49,7 @@ export async function atMac(env: NodeJS.ProcessEnv = process.env): Promise<AtMac
   if (env.CLAUDE_WA_AT_MAC === '1') return { at: true, why: 'set' }
   if (env.CLAUDE_WA_AT_MAC === '0') return { at: false, why: 'set' }
   if (process.platform === 'win32') {
-    const p = winPresence()
+    const p = await winPresence()
     if (!p) return { at: false, why: 'idle time unknown' }
     if (!p.onConsole) return { at: false, why: 'another login is on the screen, or none' }
     if (p.locked) return { at: false, why: 'the screen is locked' }

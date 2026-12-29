@@ -4,7 +4,7 @@
 // running for locked; Win32_OperatingSystem.LastBootUpTime.
 
 import { execFile } from 'node:child_process'
-import { powershell } from './processes.ts'
+import { powershellAsync } from './processes.ts'
 
 export type Presence = { onConsole: boolean; locked: boolean; idleS: number | null }
 
@@ -30,8 +30,8 @@ const WIN_PRESENCE = [
 ].join('\n')
 
 /** Windows: this person's session on the screen, locked or not, and how long since the last key or mouse move. */
-export function winPresence(): Presence | null {
-  const out = powershell(WIN_PRESENCE)
+export async function winPresence(): Promise<Presence | null> {
+  const out = await powershellAsync(WIN_PRESENCE)
   return out == null ? null : parseWinPresence(out)
 }
 

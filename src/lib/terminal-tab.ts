@@ -23,7 +23,7 @@
 
 import { execFile, spawnSync } from 'node:child_process'
 import { lastPart } from '../platform/pathText.ts'
-import { processList } from '../platform/processes.ts'
+import { processList, processListAsync } from '../platform/processes.ts'
 import type { ProcRow } from './idle.ts'
 
 export type ProcInfo = { pid: number; pgid: number; tpgid: number; tty: string; comm: string; args: string }
@@ -72,8 +72,31 @@ export function psAll(r: Run = run): ProcInfo[] {
  * one ps a second with the real ps. Typing always looks again (psAll), right before it types.
  */
 let psCache: { at: number; procs: ProcInfo[] } | null = null
+
+/**
+ * A list looked up in the background: the last one known at once (empty before the first look comes back), and a new
+ * look started when it is older than `maxAgeMs`, one at a time. Windows: a PowerShell start takes 1-2 s, and the
+ * agents' list asks every 15 s, so waiting for it froze the bridge (event_loop_stall, 29 Dec 2026).
+ */
+export function backgroundList(look: () => Promise<ProcInfo[] | null>, maxAgeMs: number): (now?: number) => ProcInfo[] {
+  let last: ProcInfo[] = [], at = -Infinity, looking = false
+  return (now = Date.now()) => {
+    if (!looking && now - at > maxAgeMs) {
+      looking = true
+      const started = now
+      look().then(l => { if (l) { last = l; at = started } }, () => {}).finally(() => { looking = false })
+    }
+    return last
+  }
+}
+let winList: ((now?: number) => ProcInfo[]) | null = null
+
 export function psRecent(r: Run = run, maxAgeMs = 1000): ProcInfo[] {
   if (r !== run) return psAll(r)
+  if (process.platform === 'win32') {
+    winList ??= backgroundList(async () => { const rows = await processListAsync(); return rows ? procsFromRows(rows) : null }, 10_000)
+    return winList()
+  }
   const now = Date.now()
   if (!psCache || now - psCache.at > maxAgeMs) psCache = { at: now, procs: psAll(r) }
   return psCache.procs

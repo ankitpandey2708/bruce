@@ -23,6 +23,12 @@ export function powershell(script: string, timeout = 20_000): string | null {
   } catch { return null }
 }
 
+/** The same without waiting: the bridge must not stop for a PowerShell start (1-2 s). */
+export function powershellAsync(script: string, timeout = 20_000): Promise<string | null> {
+  return new Promise(res => execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script],
+    { encoding: 'utf8', timeout, windowsHide: true, maxBuffer: 64 << 20, env: psEnv() }, (err, out) => res(err ? null : out)))
+}
+
 function run(cmd: string, args: string[]): string | null {
   try { return execFileSync(cmd, args, { encoding: 'utf8', timeout: 10_000, maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }) } catch { return null }
 }

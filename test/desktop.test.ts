@@ -36,8 +36,8 @@ test('the Windows presence answer is read, and anything else is no answer', () =
   assert.equal(parseWinPresence('{"console":"yes"}'), null)
 })
 
-test('Windows presence reads this session', { skip: !WIN && 'Windows only', timeout: 60_000 }, () => {
-  const p = winPresence()
+test('Windows presence reads this session', { skip: !WIN && 'Windows only', timeout: 60_000 }, async () => {
+  const p = await winPresence()
   assert.ok(p, 'an answer')
   assert.equal(typeof p.onConsole, 'boolean')
   assert.equal(typeof p.locked, 'boolean')

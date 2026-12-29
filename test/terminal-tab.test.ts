@@ -30,3 +30,22 @@ test('typing into a terminal tab on Windows says plainly that it can\'t, and typ
   assert.match((r as { why: string }).why, /Windows/)
   assert.equal(typed, false)
 })
+
+test('Windows: the process list is refreshed in the background, never waited for (a PowerShell start takes 1-2 s)', async () => {
+  const { backgroundList } = await import('../src/lib/terminal-tab.ts')
+  let calls = 0
+  let finish: (v: ProcInfo[]) => void = () => {}
+  const list = backgroundList(() => { calls++; return new Promise<ProcInfo[]>(r => { finish = r }) }, 1000)
+  let now = 0
+  assert.deepEqual(list(now), [], 'nothing known yet: an empty list at once, a look started')
+  assert.equal(calls, 1)
+  assert.deepEqual(list(now + 10), [], 'one look at a time')
+  assert.equal(calls, 1)
+  finish([p('claude.exe', 'claude')])
+  await new Promise(r => setImmediate(r))
+  assert.equal(list(now + 20).length, 1, 'the look that came back')
+  assert.equal(calls, 1, 'still fresh')
+  now = 5000
+  assert.equal(list(now).length, 1, 'old: the last known list at once, and a new look starts')
+  assert.equal(calls, 2)
+})
