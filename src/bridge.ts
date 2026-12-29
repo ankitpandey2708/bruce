@@ -10,7 +10,7 @@
 //       node src/bridge.ts --pair      (link this Mac as a device: a QR code to scan from the phone)
 
 import { spawn } from 'node:child_process'
-import { findProgram } from './platform/bins.ts'
+import { findProgram, runnable } from './platform/bins.ts'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { randomBytes } from 'node:crypto'
 import { createInterface } from 'node:readline'
@@ -8683,12 +8683,14 @@ export function gatewayDeps(s: KitSettings, stateDir: string, bridgePort: number
 /** Codex's own way to pass a message to one of its sessions. */
 async function tellCodex(thread: string, message: string): Promise<string> {
   const { execFile } = await import('node:child_process')
-  const bin = findProgram('codex') || 'codex'
+  // Windows: codex is an npm wrapper (codex.cmd); it is started as node with Codex's script, never through a shell
+  const run = runnable(findProgram('codex') || 'codex')
+  if (!run) throw new BridgeError(502, 'codex queue failed: Codex is installed in a way Bruce can\'t start safely')
   return new Promise((ok, fail) => {
     // --message=<text>: words that start with "-" are never read as an option
     // --resume: a chat that sits idle takes it now, not at his next typed message (a failed resume only warns);
     // stdin closed at once: codex can otherwise wait on it until the timeout (measured 13 Dec 2026)
-    const child = execFile(bin, ['queue', '--thread', thread, `--message=${message}`, '--resume'], { timeout: 30_000 }, (e, out, err) => {
+    const child = execFile(run.cmd, [...run.args, 'queue', '--thread', thread, `--message=${message}`, '--resume'], { timeout: 30_000, windowsHide: true }, (e, out, err) => {
       if (e) fail(new BridgeError(502, `codex queue failed: ${String(err || e.message).trim().slice(0, 200)}`))
       else ok(String(out).trim())
     })

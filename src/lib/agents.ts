@@ -553,6 +553,19 @@ export function antigravityOpenNow(dir: string, r: Run = runProcess): Map<string
     how.set(p.pid, { headless: !acp && agyHeadless(p.args), app: acp, pid: p.pid })
   }
   if (!how.size) return out
+  // Windows: no lsof to see which presence lock an agy holds. With an agy he runs, the conversations touched in the
+  // last 30 minutes count as open (the nearest honest guess); headless runs alone list nothing.
+  if (process.platform === 'win32' && r === runProcess) {
+    const mine = [...how.values()].find(h => !h.headless)
+    if (!mine) return out
+    let db: DatabaseSync | undefined
+    try {
+      db = new DatabaseSync(join(dir, 'conversation_summaries.db'), { readOnly: true, timeout: 200 })
+      for (const row of db.prepare('SELECT conversation_id id, last_modified_time t FROM conversation_summaries').all() as any[])
+        if (Date.now() - agyTime(row.t) < 30 * 60_000) out.set(String(row.id), mine)
+    } catch { /* not readable: nothing listed */ } finally { try { db?.close() } catch { /* closed */ } }
+    return out
+  }
   const lockDir = join(dir, 'presence') + '/'
   let pid = 0
   // only the presence folder, no name lookups: fast, and nothing waits on DNS

@@ -23,6 +23,8 @@
 
 import { execFile, spawnSync } from 'node:child_process'
 import { lastPart } from '../platform/pathText.ts'
+import { processList } from '../platform/processes.ts'
+import type { ProcRow } from './idle.ts'
 
 export type ProcInfo = { pid: number; pgid: number; tpgid: number; tty: string; comm: string; args: string }
 export type Run = (bin: string, args: string[], timeoutMs?: number) => { status: number | null; stdout: string; stderr: string }
@@ -41,8 +43,21 @@ export const runAsync: RunAsync = (bin, args, timeoutMs = 3000) => new Promise(o
   })
 })
 
-/** Every process with what we need to know (one ps call). */
+/**
+ * Windows's process rows as the same list. Windows has no terminal of a process to read, or a job in front of it:
+ * each counts as in front of its own console, so what can be listed is listed (typing is refused there anyway).
+ */
+export function procsFromRows(rows: ProcRow[]): ProcInfo[] {
+  return rows.map(({ pid, command }) => {
+    const m = command.match(/^\s*"([^"]+)"\s*(.*)$/) ?? command.match(/^\s*(\S+)\s*(.*)$/)
+    const comm = m?.[1] ?? command
+    return { pid, pgid: pid, tpgid: pid, tty: `con${pid}`, comm, args: command.trim() }
+  })
+}
+
+/** Every process with what we need to know (one ps call; Windows: the platform's process list). */
 export function psAll(r: Run = run): ProcInfo[] {
+  if (process.platform === 'win32' && r === run) return procsFromRows(processList() ?? [])
   const out: ProcInfo[] = []
   for (const line of r('/bin/ps', ['-axww', '-o', 'pid=,pgid=,tpgid=,tty=,comm=,args=']).stdout.split('\n')) {
     // comm is a path with no spaces in practice; args is the rest of the line
@@ -67,7 +82,7 @@ export function psRecent(r: Run = run, maxAgeMs = 1000): ProcInfo[] {
 /** On a terminal, and the job in front of it (what he would be typing into). */
 export const inFront = (p: ProcInfo) => p.tty !== '??' && p.tty !== '-' && p.pgid > 0 && p.pgid === p.tpgid
 
-export const progName = (comm: string) => lastPart(comm)
+export const progName = (comm: string) => lastPart(comm).replace(/\.exe$/i, '')
 
 /**
  * Gemini CLI and Cursor's CLI, by program and script: Gemini CLI is node running its own script (Homebrew's
@@ -76,7 +91,8 @@ export const progName = (comm: string) => lastPart(comm)
  */
 export function cliOf(p: ProcInfo): 'gemini' | 'cursor' | null {
   const prog = progName(p.comm)
-  const script = prog === 'node' ? (p.args.replace(/^\S*node\s+(?:-\S+\s+)*/, '').split(/\s+/)[0] ?? '') : ''
+  // the script after node's own options; Windows paths are written with / here, so one pattern fits both
+  const script = prog === 'node' ? (p.args.replace(/^(?:"[^"]*node(?:\.exe)?"|\S*node(?:\.exe)?)\s+(?:-\S+\s+)*/i, '').split(/\s+/)[0] ?? '').replace(/\\/g, '/') : ''
   if (prog === 'node' && (/\/@google\/gemini-cli\/(?:bundle|dist)\/[\w.-]*\.js$/.test(script) || /\/(?:gemini-cli\/[^/]+\/)?bin\/gemini$/.test(script))) return 'gemini'
   if (prog === 'cursor-agent' || (prog === 'node' && /\/cursor-agent\/versions\/[^/]+\/[\w.-]+\.js$/.test(script))) return 'cursor'
   return null
@@ -85,7 +101,7 @@ export function cliOf(p: ProcInfo): 'gemini' | 'cursor' | null {
 /** The working folders of these processes (lsof), by pid. */
 export function cwdsOf(pids: number[], r: Run = run): Map<number, string> {
   const out = new Map<number, string>()
-  if (!pids.length) return out
+  if (!pids.length || (process.platform === 'win32' && r === run)) return out // Windows: no lsof; the folder is not known
   let pid = 0
   for (const line of r('/usr/sbin/lsof', ['-n', '-P', '-a', '-d', 'cwd', '-p', pids.join(','), '-Fpn']).stdout.split('\n')) {
     if (line.startsWith('p')) pid = Number(line.slice(1))
@@ -156,6 +172,8 @@ export type TypeResult = { ok: true; typed: string } | { ok: false; why: string 
 export async function typeIntoTab(pid: number, text: string, label: string, r: Run = run, osa: RunAsync = runAsync): Promise<TypeResult> {
   const line = oneTypedLine(text)
   if (!line) return { ok: false, why: 'there are no words to type' }
+  // Windows: no terminal app there lets another program type into one of its tabs (Windows Terminal, the console)
+  if (process.platform === 'win32') return { ok: false, why: `On Windows I can't type into ${label}'s terminal window. Type it there yourself, or use an agent I can message (Claude Code, Codex)` }
   const p = psAll(r).find(x => x.pid === pid)
   if (!p) return { ok: false, why: `${label} is not running any more` }
   if (p.tty === '??' || p.tty === '-') return { ok: false, why: `${label} is not running in a terminal` }

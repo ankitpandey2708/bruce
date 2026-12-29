@@ -37,6 +37,20 @@ export function resolveShim(file: string): string {
   return file
 }
 
+/**
+ * How to start a program found by findProgram without a shell: itself, or for an npm wrapper that runs a node script
+ * (Codex's), this node with that script. null = a .cmd that is neither: Bruce does not run it (a shell would read the
+ * words passed to it, and those can come from a WhatsApp message).
+ */
+export function runnable(file: string): { cmd: string; args: string[] } | null {
+  if (!/\.(cmd|bat)$/i.test(file)) return { cmd: file, args: [] }
+  try {
+    const m = readFileSync(file, 'utf8').match(/"%_prog%"\s+"%dp0%\\([^"]+\.(?:c|m)?js)"/)
+    if (m) { const script = win32.join(dirname(file), m[1]!); if (existsSync(script)) return { cmd: process.execPath, args: [script] } }
+  } catch {}
+  return null
+}
+
 /** The first place the program is: the places given, the usual ones, then PATH (followed through npm wrappers); '' when nowhere. */
 export function findProgram(name: string, o: { extra?: string[]; home?: string; pathEnv?: string; platform?: NodeJS.Platform } = {}): string {
   const platform = o.platform ?? process.platform

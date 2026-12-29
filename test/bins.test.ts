@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
-import { binDirs, exeNames, findProgram, joinPath, resolveShim } from '../src/platform/bins.ts'
+import { binDirs, exeNames, findProgram, joinPath, resolveShim, runnable } from '../src/platform/bins.ts'
 
 const WIN = process.platform === 'win32'
 
@@ -50,5 +50,19 @@ test('a program is found in the places given first, then the usual ones, then PA
     assert.equal(findProgram(`${name}-none`, { extra: [dir] }), '')
     const node = findProgram(basename(process.execPath).replace(/\.exe$/i, ''), { extra: [dirname(process.execPath)] })
     assert.equal(node.toLowerCase(), process.execPath.toLowerCase())
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('an npm wrapper that starts a node script is run as node with that script, never through a shell', { skip: process.platform !== 'win32' && 'npm wrappers are Windows files' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'shim-'))
+  try {
+    const script = join(dir, 'node_modules', '@openai', 'codex', 'bin', 'codex.js')
+    mkdirSync(dirname(script), { recursive: true }); writeFileSync(script, '')
+    const cmd = join(dir, 'codex.cmd')
+    writeFileSync(cmd, '@ECHO off\r\nendLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & set PATHEXT=%PATHEXT:;.JS;=;% & "%_prog%"  "%dp0%\\node_modules\\@openai\\codex\\bin\\codex.js" %*\r\n')
+    assert.deepEqual(runnable(cmd), { cmd: process.execPath, args: [script] })
+    assert.deepEqual(runnable('C:\\x\\tool.exe'), { cmd: 'C:\\x\\tool.exe', args: [] })
+    writeFileSync(join(dir, 'odd.cmd'), '@echo off\r\nset /p X=\r\n')
+    assert.equal(runnable(join(dir, 'odd.cmd')), null)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
