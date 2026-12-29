@@ -49,8 +49,20 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      # no tmux here: Homebrew has ready-made builds for Apple silicon only, and builds it from source on these Intel
-      # Macs (15+ minutes). The end-to-end test skips itself without one; on Apple silicon put back: brew install tmux
+      # tmux, for the end-to-end test: the tmux project's own ready-made build (github.com/tmux/tmux-builds, which
+      # tmux's wiki names), pinned and checked, in seconds. Homebrew builds it from source on Intel Macs (15+ minutes).
+      - name: tmux (the tmux project's own build), pinned
+        run: |
+          case "$(uname -m)" in
+            x86_64) a=x86_64; sum=d672f75b75151c27554ba0bd2ed18077db3d4117546381ec38ae5e669b2a2aba ;;
+            *)      a=arm64;  sum=548ea629c0439c44d8fdae413af509aa26e1ede9fc579fd9bdd731ef7d918aa9 ;;
+          esac
+          f=tmux-3.8a-macos-$a.tar.gz
+          curl -fsSL -o "$RUNNER_TEMP/$f" "https://github.com/tmux/tmux-builds/releases/download/v3.8a/$f"
+          echo "$sum  $RUNNER_TEMP/$f" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/tmux" && tar -xzf "$RUNNER_TEMP/$f" -C "$RUNNER_TEMP/tmux"
+          echo "$RUNNER_TEMP/tmux" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/tmux/tmux" -V
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
