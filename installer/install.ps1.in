@@ -4,7 +4,7 @@
 #   irm @@RELEASES@@/latest/download/install.ps1 | iex
 #
 # Made by scripts/pack.ts from installer/install.ps1.in. Claude Code and psmux come with the program's own setup.
-# <NAME>_VERSION=0.1.0 installs that version instead of the newest.
+# <NAME>_VERSION=0.1.1 installs that version instead of the newest.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is many times slower with its progress bar
 & {

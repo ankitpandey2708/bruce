@@ -104,6 +104,4 @@ Work happens on `main`. No design or plan documents: this file is the record of 
 
 ## Notes for the next session
 - The WhatsApp app's debugging port is **on** on this PC (registry value under `HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments`, name `WhatsApp.Root.exe`, port 9250). Remove it with `Remove-ItemProperty` as admin if no longer wanted.
-- psmux 3.4.0 is installed with scoop (`scoop uninstall psmux` removes it).
 - REA is not set up yet: the person runs `npx rea-agents setup` themselves (it asks before changing Claude Code's settings).
-- This PC's Claude sign-in expires around 31 Dec 2026 – 3 Jan 2027.
