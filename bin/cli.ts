@@ -8,8 +8,7 @@ import { CliExit, ensureLogs, makeCtx, out, sandboxProblem, type Ctx } from '../
 import * as cmd from '../src/cli/commands.ts'
 
 /** Every command bin/cli knows: the ones not moved yet go there (macOS). */
-const ZSH_ONLY = ['history', 'awake', 'open-whatsapp', 'files', 'session-question', 'session-answer',
-  'apps', 'browser', 'vault', 'voice-setup', 'get-node', 'check-name']
+const ZSH_ONLY: string[] = []
 
 async function install(ctx: Ctx, args: string[]): Promise<number> {
   if (!ctx.win) return zsh(ctx, ['install', ...args])
@@ -60,6 +59,18 @@ export async function run(argv: string[], ctx: Ctx = makeCtx()): Promise<number>
   if (ctx.win && c === 'files') return (await import('../src/cli/more.ts')).files(ctx, out(ctx))
   if (ctx.win && c === 'get-node') return (await import('../src/cli/more.ts')).getNode(ctx, out(ctx))
   if (ctx.win && c === 'check-name') return (await import('../src/cli/more.ts')).checkName(ctx, out(ctx))
+  // the Mac forms (src/cli/mac.ts)
+  if (!ctx.win && ['open-whatsapp', 'files', 'get-node', 'check-name', 'voice-setup', 'history'].includes(c)) {
+    const m = await import('../src/cli/mac.ts'), o = out(ctx)
+    switch (c) {
+      case 'open-whatsapp': return m.openWhatsAppMac(ctx, o, args)
+      case 'files': return m.filesMac(ctx, o)
+      case 'get-node': return m.getNodeMac(ctx, o)
+      case 'check-name': return m.checkNameMac(ctx, o)
+      case 'voice-setup': return m.voiceSetupMac(ctx, o)
+      case 'history': return m.historySetupMac(ctx, o)
+    }
+  }
   if (ZSH_ONLY.includes(c)) {
     if (!ctx.win) return zsh(ctx, [c, ...args])
     out(ctx).say(`${ctx.name} ${c} is not on Windows yet.`)
