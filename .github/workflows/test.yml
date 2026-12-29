@@ -15,11 +15,20 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
+      - name: psmux (tmux for Windows), pinned
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP\psmux.zip"
+          Invoke-WebRequest https://github.com/psmux/psmux/releases/download/v3.4.0/psmux-v3.4.0-windows-x64.zip -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne 'A66B6BE7C13C6FA0DC3660A267B9E34EAA91A4EB7F07FBD55A0468018BD0F721') { throw 'psmux download does not match its checksum' }
+          Expand-Archive $zip "$env:RUNNER_TEMP\psmux"
+          $exe = Get-ChildItem "$env:RUNNER_TEMP\psmux" -Recurse -Filter tmux.exe | Select-Object -First 1
+          Add-Content $env:GITHUB_PATH $exe.DirectoryName
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
@@ -29,11 +38,12 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
+      - run: brew install tmux
       - run: npm ci
       - run: npm run typecheck
       - run: npm test

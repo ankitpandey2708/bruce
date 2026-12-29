@@ -171,7 +171,9 @@ function appleToolShims(env: NodeJS.ProcessEnv): void {
 /** claude (or ccd) with this terminal; its exit code. A stop signal is passed on to it. */
 function runChild(cmd: string, args: string[], env: NodeJS.ProcessEnv): Promise<number> {
   return new Promise(resolve => {
-    const child = spawn(cmd, args, { stdio: 'inherit', env, cwd: HOME_DIR })
+    // a claude that is a node script (an npm install's cli.js, the tests' stand-in) runs with node
+    const [prog, argv] = /\.(c?js|mjs|ts)$/.test(cmd) ? [NODE, [cmd, ...args]] : [cmd, args]
+    const child = spawn(prog, argv, { stdio: 'inherit', env, cwd: HOME_DIR })
     for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(sig, () => { try { child.kill(sig) } catch {} })
     child.on('error', e => { console.error(`could not start ${cmd}: ${e.message}`); resolve(127) })
     child.on('exit', (code, signal) => resolve(code ?? (signal ? 1 : 0)))
