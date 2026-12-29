@@ -86,11 +86,11 @@ Work happens on `main`. No design or plan documents: this file is the record of 
 48. [x] CI green on both systems (run 52522277457, 29 Dec 2026): macOS with the zsh-vs-TS characterization tests and the e2e test on tmux, Windows with psmux
 
 ## Part 2: install and updates
-49. [ ] One-line PowerShell installer (`irm … | iex`): Node 24, Claude Code, psmux, the package; then delete `bin/bruce` (the old npm launcher, and package.json "bin")
-50. [ ] Our own release location (the original owner's site is gone) and release files for Windows
-51. [ ] `update`, `rollback`, `update-timer` in TypeScript; updater's `offline | newest V | newer V | skipped V` contract kept
-52. [ ] Hourly update job (`<prefix>.update`, written by zsh `bin/cli`) and `src/lib/upkeep.ts` still use launchctl: move to `src/platform/services.ts`
-53. [ ] Hourly update task on Windows
+49. [x] One-line PowerShell installer (`irm https://github.com/ankitpandey2708/bruce/releases/latest/download/install.ps1 | iex`): Node 24 from nodejs.org if missing (SHA-256 checked), the release checked against its sha512, then setup (Claude Code: like the Mac, the person's own; setup names its installer); `bin/bruce` deleted. Tested against a stand-in site (test/pack.test.ts) and the live release (29 Dec)
+50. [x] Releases: this repo (public since 29 Dec, the user's call) and its own GitHub releases; `scripts/pack.ts` builds (latest.json, .tgz + .sha256, both installers), `scripts/release.ts` publishes only from pushed main with tests green here and on GitHub. Version line restarted at 0.1.0; v0.1.0 published 29 Dec
+51. [x] `update`, `rollback`, `update-timer` in TypeScript (`src/cli/update.ts`), used on Windows; the `offline | newest V | newer V | skipped V` contract kept; test/update.test.ts runs a real update, rollback and a refused release. A Mac keeps bin/cli's until zsh goes (task 60)
+52. [x] `src/lib/upkeep.ts` starts the update job through `src/platform/services.ts` and runs the right command on each system; services.ts has an hourly schedule. The Mac's update job file is still written by zsh `bin/cli` until task 60
+53. [ ] Hourly update task on Windows: written by kit-config (`src/lib/update-job.ts`), loaded at start, schedule accepted by Task Scheduler (every hour at its minute, and at sign-in). Left: see it run on a real install
 
 ## Part 3: remaining features
 54. [ ] Reading old chats on Windows through the WhatsApp app's debugging port (setup step writes the registry value; find the app's functions that load older messages and search with **REA**; media downloads)
