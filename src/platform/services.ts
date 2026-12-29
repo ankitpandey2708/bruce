@@ -13,7 +13,7 @@
 import { execFile } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { homedir, userInfo } from 'node:os'
-import { join } from 'node:path'
+import { join, win32 } from 'node:path'
 import { powershell, processList } from './processes.ts'
 
 export type ServiceJob = {
@@ -86,8 +86,8 @@ export function taskXml(j: ServiceJob, o: { node: string; kitDir: string; jobFil
   const trigger = j.daily
     ? `<CalendarTrigger><StartBoundary>2026-01-01T${pad(j.daily.hour)}:${pad(j.daily.minute)}:00</StartBoundary><Enabled>true</Enabled><ScheduleByDay><DaysInterval>1</DaysInterval></ScheduleByDay></CalendarTrigger>`
     : `<LogonTrigger><Enabled>true</Enabled><UserId>${xml(o.user)}</UserId></LogonTrigger>`
-  const conhost = join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'conhost.exe')
-  const args = ['--headless', winArg(o.node), winArg(join(o.kitDir, 'scripts', 'supervise.ts')), winArg(o.jobFile)].join(' ')
+  const conhost = win32.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'conhost.exe') // Windows paths, wherever this is made
+  const args = ['--headless', winArg(o.node), winArg(win32.join(o.kitDir, 'scripts', 'supervise.ts')), winArg(o.jobFile)].join(' ')
   return `<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo><Description>${xml(j.note ?? j.label)}</Description></RegistrationInfo>
@@ -118,9 +118,9 @@ export function taskXml(j: ServiceJob, o: { node: string; kitDir: string; jobFil
 /** The files a job is on this system, each with what goes in it. */
 export function serviceFiles(j: ServiceJob, o: { node: string; kitDir: string; dir: string; user?: string; platform?: NodeJS.Platform }): [string, string | Buffer][] {
   if ((o.platform ?? process.platform) !== 'win32') return [[join(o.dir, `${j.label}.plist`), launchdPlist(j)]]
-  const jobFile = join(o.dir, `${j.label}.job.json`)
+  const jobFile = win32.join(o.dir, `${j.label}.job.json`)
   const task = Buffer.from(`\uFEFF${taskXml(j, { node: o.node, kitDir: o.kitDir, jobFile, user: o.user ?? winUser() })}`, 'utf16le')
-  return [[join(o.dir, `${j.label}.xml`), task], [jobFile, JSON.stringify(j, null, 2)]]
+  return [[win32.join(o.dir, `${j.label}.xml`), task], [jobFile, JSON.stringify(j, null, 2)]]
 }
 
 /** Every file a job may have, on any system (to take a switched-off job's files away). */

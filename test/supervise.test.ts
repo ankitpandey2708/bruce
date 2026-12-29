@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -52,7 +52,7 @@ test('a job not kept alive runs once, and the supervisor ends with its exit code
 })
 
 test('the job runs in its folder, with its environment on top of the one the supervisor has', async () => {
-  const cwd = mkdtempSync(join(tmpdir(), 'supervise-cwd-'))
+  const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'supervise-cwd-'))) // macOS: /var is a link to /private/var
   const { out } = await supervise('console.log(process.cwd() + "|" + process.env.JOB_VAR + "|" + Boolean(process.env.PATH))', { cwd, env: { JOB_VAR: 'yes' } })
   rmSync(cwd, { recursive: true, force: true })
   assert.equal(out.trim().toLowerCase(), `${cwd}|yes|true`.toLowerCase())

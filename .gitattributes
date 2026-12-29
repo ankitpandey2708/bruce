@@ -1,0 +1,6 @@
+# One line ending everywhere (LF), on Windows checkouts too: zsh scripts and the test fixtures break with CRLF.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.node binary
