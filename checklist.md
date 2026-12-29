@@ -61,7 +61,7 @@ Work happens on `main`. No design or plan documents: this file is the record of 
 ### Session
 30. [x] `scripts/run-session.ts` replaces `run-session.sh` on both systems (claude runs as its child; Windows environment rebuilt from an allow-list, the `env -i` equivalent; token from file or the secret store, refused-token set-aside, ccd, apps scan, `signin.md`; Apple-tools stand-ins Mac-only; session.conf is now read, never run as shell)
 31. [x] `scripts/session-keeper.ts` replaces `session-keeper.sh` on both systems (same loop, start-up prompts, dialogs, watchdog actions, log lines; restarts the bridge through `src/platform/services.ts`; reloads by ending itself when its file changes). Both zsh scripts removed; the Mac session launchd file now runs node
-32. [ ] Terminal hook: `node scripts/terminal-hook.ts` directly on Windows (`src/lib/claude-hooks.ts`)
+32. [x] Terminal hook on Windows: Claude Code's exec form (`command` = node, `args` = `terminal-hook.ts` + event; no shell, so no Git Bash needed); macOS keeps its shell-form hook byte for byte; both forms recognised for add/remove/has. Checked with Claude Code 2.1.353: the hook ran
 33. [ ] Add psmux (Windows) and tmux (macOS) to the test runs (the end-to-end test needs them)
 34. [ ] End-to-end test: fake WhatsApp → bridge → channel → keeper → a fake Claude (an MCP client, no account needed) in tmux/psmux → reply
 

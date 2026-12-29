@@ -1,7 +1,9 @@
 // "Message from your Claude": the two small hooks the product adds to the person's own Claude Code settings
 // (~/.claude/settings.json, or the folder CLAUDE_CONFIG_DIR named at setup). Stop shows a check's exact words
 // under the reply in that chat; UserPromptSubmit reads the person's next prompt there as the answer. Both run
-// scripts/terminal-hook.sh of the version in use, which exits at once in every chat with nothing waiting.
+// scripts/terminal-hook.sh of the version in use, which exits at once in every chat with nothing waiting. On Windows
+// there may be no shell to run that (Git Bash is optional): there the hook is Claude Code's exec form, node run directly
+// on scripts/terminal-hook.ts (`command` + `args`, no shell; https://code.claude.com/docs/en/hooks), which makes the same checks.
 //
 // Adding and removing touch only our two entries: every other key, hook and setting stays exactly as it was. Claude
 // Code writes the file as JSON with two-space indents and a newline at the end, so a file it wrote comes back byte
@@ -28,9 +30,21 @@ export function hookCommand(appDir: string, event: Event): string {
   return `f=${sq(hookScript(appDir))}; [ -f "$f" ] && exec /bin/sh "$f" ${EVENTS[event]}; exit 0`
 }
 
-/** One of ours: it runs this product's hook script (from this folder). */
-export function isOurs(command: unknown, appDir: string): boolean {
-  return typeof command === 'string' && command.includes(hookScript(appDir))
+/** The Windows hook script (exec form: node runs it directly). */
+export const hookScriptTs = (appDir: string) => join(appDir, 'current', 'scripts', 'terminal-hook.ts')
+
+/** The whole hook entry: shell form on macOS (byte for byte as before), exec form on Windows. */
+export function hookEntry(appDir: string, event: Event, o: { node?: string; platform?: NodeJS.Platform } = {}): Record<string, unknown> {
+  if ((o.platform ?? process.platform) === 'win32') return { type: 'command', command: o.node ?? process.execPath, args: [hookScriptTs(appDir), EVENTS[event]], timeout: TIMEOUTS[event] }
+  return { type: 'command', command: hookCommand(appDir, event), timeout: TIMEOUTS[event] }
+}
+
+/** One of ours: it runs this product's hook script (from this folder), in either form. Takes a hook entry or its command. */
+export function isOurs(hook: unknown, appDir: string): boolean {
+  if (typeof hook === 'string') return hook.includes(hookScript(appDir))
+  const h = hook as { command?: unknown; args?: unknown } | null
+  if (typeof h?.command === 'string' && h.command.includes(hookScript(appDir))) return true
+  return Array.isArray(h?.args) && h.args.some(a => typeof a === 'string' && a.includes(hookScriptTs(appDir)))
 }
 
 export type HookResult = 'added' | 'already' | 'removed' | 'none' | 'unreadable'
@@ -73,7 +87,7 @@ function write(link: string, obj: Record<string, any>, indent: string | number, 
 }
 
 /** Our two hooks in this settings file. Idempotent; an older entry of ours with another command is replaced. */
-export function addHooks(settingsPath: string, appDir: string): HookResult {
+export function addHooks(settingsPath: string, appDir: string, o: { node?: string; platform?: NodeJS.Platform } = {}): HookResult {
   const r = read(settingsPath)
   if (r === null) return 'unreadable'
   const { obj, indent, newline } = r === 'missing' ? { obj: {} as Record<string, any>, indent: 2, newline: true } : r
@@ -83,12 +97,12 @@ export function addHooks(settingsPath: string, appDir: string): HookResult {
   for (const ev of Object.keys(EVENTS) as Event[]) {
     if (hooks[ev] != null && !Array.isArray(hooks[ev])) return 'unreadable'
     const groups: any[] = hooks[ev] ?? []
-    const want = hookCommand(appDir, ev)
-    const mine = groups.flatMap(g => (Array.isArray(g?.hooks) ? g.hooks : [])).filter((h: any) => isOurs(h?.command, appDir))
-    if (mine.length === 1 && mine[0].command === want) continue
+    const want = hookEntry(appDir, ev, o)
+    const mine = groups.flatMap(g => (Array.isArray(g?.hooks) ? g.hooks : [])).filter((h: any) => isOurs(h, appDir))
+    if (mine.length === 1 && JSON.stringify(mine[0]) === JSON.stringify(want)) continue
     // drop any older or doubled entry of ours, then add the one
     const kept = stripOurs(groups, appDir)
-    kept.push({ hooks: [{ type: 'command', command: want, timeout: TIMEOUTS[ev] }] })
+    kept.push({ hooks: [want] })
     hooks[ev] = kept
     changed = true
   }
@@ -110,7 +124,7 @@ export function removeHooks(settingsPath: string, appDir: string): HookResult {
   for (const ev of Object.keys(hooks)) {
     const groups = hooks[ev]
     if (!Array.isArray(groups)) continue
-    const had = groups.some(g => Array.isArray(g?.hooks) && g.hooks.some((h: any) => isOurs(h?.command, appDir)))
+    const had = groups.some(g => Array.isArray(g?.hooks) && g.hooks.some((h: any) => isOurs(h, appDir)))
     if (!had) continue
     const kept = stripOurs(groups, appDir)
     if (kept.length) hooks[ev] = kept
@@ -126,8 +140,8 @@ export function removeHooks(settingsPath: string, appDir: string): HookResult {
 function stripOurs(groups: any[], appDir: string): any[] {
   const out: any[] = []
   for (const g of groups) {
-    if (!Array.isArray(g?.hooks) || !g.hooks.some((h: any) => isOurs(h?.command, appDir))) { out.push(g); continue }
-    const rest = g.hooks.filter((h: any) => !isOurs(h?.command, appDir))
+    if (!Array.isArray(g?.hooks) || !g.hooks.some((h: any) => isOurs(h, appDir))) { out.push(g); continue }
+    const rest = g.hooks.filter((h: any) => !isOurs(h, appDir))
     if (rest.length) out.push({ ...g, hooks: rest })
   }
   return out
@@ -138,7 +152,7 @@ export function hasHooks(settingsPath: string, appDir: string): boolean {
   const r = read(settingsPath)
   if (!r || r === 'missing') return false
   return (Object.keys(EVENTS) as Event[]).every(ev => Array.isArray(r.obj.hooks?.[ev])
-    && r.obj.hooks[ev].some((g: any) => Array.isArray(g?.hooks) && g.hooks.some((h: any) => h?.command === hookCommand(appDir, ev))))
+    && r.obj.hooks[ev].some((g: any) => Array.isArray(g?.hooks) && g.hooks.some((h: any) => isOurs(h, appDir))))
 }
 
 // ------------------------------------------------------------------------------------- Bruce's code stays as released

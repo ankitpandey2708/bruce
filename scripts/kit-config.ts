@@ -557,7 +557,7 @@ export function claudeHooks(c: KitConfig, s: KitSettings): string[] {
   try {
     if (isOn(s, 'fromClaude')) {
       if (!existsSync(settings)) writeFileSync(join(c.CLAUDE_WA_STATE, SETTINGS_MADE), `${settings}\n`, { mode: 0o600 })
-      const r = addHooks(settings, c.APP_DIR)
+      const r = addHooks(settings, c.APP_DIR, { node: c.NODE_BIN || process.execPath })
       if (r === 'unreadable') { rmSync(flag, { force: true }); console.error(`kit-config: ${settings} is not plain JSON, so its two hooks were not added (message from your Claude stays off)`); return [] }
       writeFileSync(flag, 'message from your Claude is on\n', { mode: 0o600 })
       return r === 'added' ? [settings] : []
