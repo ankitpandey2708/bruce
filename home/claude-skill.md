@@ -81,7 +81,12 @@ These wait for the person (a code to scan, a switch to flip), longer than one co
 - Repair: `nohup {{CLI}} repair > "${TMPDIR:-/tmp}/{{NAME}}-fix.log" 2>&1 &`
 - Link WhatsApp again: `nohup {{CLI}} link > "${TMPDIR:-/tmp}/{{NAME}}-fix.log" 2>&1 &`. A page with the code opens in their browser. Say: "On your phone, open WhatsApp > Linked devices > Link a device (iPhone: in Settings; Android: in the ⋮ menu). Point the phone at the code. If it says it can't link more devices, log out an old one there first."
 - Let it read old chats ("turn on {{TITLE}}'s old chats"): read {{SETUP}} whole and do its step 9 (it gets WhatsApp for Mac first if it is missing).
+<!-- os: mac -->
 - Its Claude sign-in ("fix {{TITLE}}'s sign-in", after WhatsApp told them Claude needs them to sign in again): do the section "Fix Bruce's sign-in" of {{SETUP}}.
+<!-- /os -->
+<!-- os: windows -->
+- Its Claude sign-in ("fix {{TITLE}}'s sign-in", or a sign-in that ends within days): it needs a long-lived sign-in, made in a terminal window of its own (a token never goes through a chat). Open one: `cmd /c start "" cmd /k {{CLI}} claude-token`. Say: "A window opened: press Enter, click Authorize in the browser page, then copy the code it shows and paste it in that window." Then `{{CLI}} claude-check` says whether Claude answers from the background.
+<!-- /os -->
 - Keep this Mac awake for it while it is plugged in (no password): `{{CLI}} awake on`; let it sleep again: `{{CLI}} awake off`. In WhatsApp they can say "keep my Mac awake" or "let my Mac sleep". With the lid shut it still sleeps: for that, {{SETUP}}'s section "Keep this Mac awake" offers lfg.
 - Voice notes not working ("set up {{TITLE}}'s voice notes"): do the section "Voice notes" of {{SETUP}}.
 - "Let {{TITLE}} open my folders" (Desktop, Documents, Downloads): say "Your Mac will ask up to 3 times whether 'tmux' may open them. That's {{TITLE}}: click Allow each time.", then `{{CLI}} files` (it waits for each answer and notes it).

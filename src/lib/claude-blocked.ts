@@ -25,7 +25,8 @@
 import { createHash } from 'node:crypto'
 import { closeSync, openSync, readFileSync, readSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { PRODUCT } from './product.ts'
+import { PRODUCT, cliPath } from './product.ts'
+import { APP_DIR } from './paths.ts'
 
 export type BlockedKind = 'limit' | 'login' | 'account'
 /**
@@ -317,7 +318,10 @@ export function watchSignin(prev: SigninWatch | null, o: { now: number; active: 
 
 // ---------------------------------------------------------------------------------------------------- her words
 
-const where = () => `At your Mac, open the Claude app and say: fix ${PRODUCT.title}'s sign-in.`
+// Windows: the fix itself, one command in a terminal (a browser page to Authorize, one code to paste); no Claude app needed
+const where = () => process.platform === 'win32'
+  ? `At your PC, open a terminal and run: ${cliPath(APP_DIR)} claude-token (click Authorize in the browser page, then paste the code it shows).`
+  : `At your Mac, open the Claude app and say: fix ${PRODUCT.title}'s sign-in.`
 
 /** The one line when the spell starts (the bridge says it, no model). */
 export function blockedLine(kind: BlockedKind, resets: string | null, waiting = true): string {
