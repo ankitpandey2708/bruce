@@ -80,10 +80,10 @@ Work happens on `main`. No design or plan documents: this file is the record of 
 44. [x] Mac/PC wording: `src/lib/os-words.ts` (`pcWords`: Mac → PC, WhatsApp for Mac → for Windows, on Windows only; `forOs`: `<!-- os: mac -->`/`<!-- os: windows -->` blocks) applied to the session's rules and side rules, the Claude Code skill, the terminal hook's hint and every bridge notice (`sendSelf` raw, never an agent's quoted words); CLAUDE.template.md's Apple-only lines marked mac with Windows lines beside them; `cliPath` gives the Windows launcher's full path
 
 ### Part 1 is done when
-45. [ ] On a Windows 11 PC with Node 24, Claude Code and psmux: `install` links WhatsApp, saves a token and registers the tasks
-46. [ ] After signing out and in, Bruce answers, reacts and puts up send checks
-47. [ ] Killing the bridge or the session brings it back by itself
-48. [ ] `status`/`stop`/`start`/`restart`/`logs`/`link`/`settings`/`uninstall` work; `uninstall` leaves nothing behind
+45. [ ] On a Windows 11 PC with Node 24, Claude Code and psmux: `install` links WhatsApp, saves a token and registers the tasks. 29 Dec: install, WhatsApp link and tasks done on a real PC (twice); the token waits for the person to run `claude-token` (setup sends a WhatsApp note about it)
+46. [ ] After signing out and in, Bruce answers, reacts and puts up send checks. 29 Dec: answers and reacts after sign-out and in; send checks need a chat lookup, so they wait on task 55
+47. [x] Killing the bridge or the session brings it back by itself (29 Dec: bridge back in 20 s, session in about 25 s)
+48. [ ] `status`/`stop`/`start`/`restart`/`logs`/`link`/`settings`/`uninstall` work; `uninstall` leaves nothing behind. 29 Dec: status, stop, start, restart, logs and uninstall work; uninstall left nothing once psmux's spare server was turned off (PSMUX_NO_WARM); `link` and `settings` not tried yet
 49. [x] CI green on both systems (run 52522277457, 29 Dec 2026): macOS with the zsh-vs-TS characterization tests and the e2e test on tmux, Windows with psmux
 
 ## Part 2: install and updates
