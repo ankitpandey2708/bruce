@@ -66,7 +66,9 @@ function setupRun(extra: Record<string, string>) {
   const dir = mkdtempSync(join(tmpdir(), 'mac-setup-')), home = join(dir, 'home'), app = join(home, '.bruce'), tools = join(dir, 'tools'), reports = join(dir, 'reports.jsonl')
   mkdirSync(home); mkdirSync(tools)
   const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(BRUCE_|CLAUDE_WA_)/.test(k)))
-  Object.assign(env, { HOME: home, BRUCE_HOME: app, BRUCE_SANDBOX: dir, BRUCE_PLAIN: '1', BRUCE_STANDIN: '1', BRUCE_TOOL_DIRS: tools, BRUCE_PROBLEM_URL: `file:${reports}`, BRUCE_LABEL_PREFIX: `local.bruce.sbx${process.pid}`, ...extra })
+  // every setting the sandbox check wants to be the sandbox's (src/cli/ctx.ts sandboxProblem), as in test/cli.test.ts
+  Object.assign(env, { HOME: home, USERPROFILE: home, BRUCE_HOME: app, BRUCE_SANDBOX: dir, BRUCE_PLAIN: '1', BRUCE_STANDIN: '1', BRUCE_TOOL_DIRS: tools, BRUCE_PROBLEM_URL: `file:${reports}`,
+    BRUCE_LABEL_PREFIX: `local.bruce.sbx${process.pid}`, BRUCE_PORT: '47613', BRUCE_TMUX: `sbx${process.pid}`, CLAUDE_CONFIG_DIR: join(dir, '.claude'), ...extra })
   const kit = new URL('..', import.meta.url).pathname
   const r = spawnSync('/bin/zsh', [join(kit, 'bin', 'cli'), 'install'], { env, encoding: 'utf8', timeout: 120_000 })
   let rep = ''; try { rep = readFileSync(reports, 'utf8') } catch {}
