@@ -1,4 +1,4 @@
-// Writes his own recent intros next to the session's rules before the session starts (scripts/run-session.sh).
+// Writes his own recent intros next to the session's rules before the session starts (scripts/run-session.ts).
 //   node scripts/intros.ts <home>/intros.md
 // Never fails the start: a bridge that is not up leaves the file as it was.
 

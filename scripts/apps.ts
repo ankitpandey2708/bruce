@@ -2,7 +2,7 @@
 //
 //   node scripts/apps.ts refresh <settings.json> --source login|token|ccd [--session-env]
 //                                                  scan the account, then write the deny list into Bruce's session
-//                                                  settings (scripts/run-session.sh, before every session start);
+//                                                  settings (scripts/run-session.ts, before every session start);
 //                                                  prints {"ok","applied",...}; notes it in <state>/apps-last.json
 //   node scripts/apps.ts scan                      what the account has now -> <state>/apps.json; prints what's new
 //   node scripts/apps.ts apply <settings.json>     the deny list into that settings file (nothing else in it changes)
@@ -26,7 +26,7 @@ const SCAN_MS = Number(process.env.CLAUDE_WA_APPS_SCAN_MS ?? 25_000)
 
 function scan(sessionEnv: boolean): Promise<{ ok: boolean; added: string[]; why?: string }> {
   return new Promise(resolve => {
-    // run-session.sh (--session-env): the session's own environment, its token (if any) already in it. Anywhere else
+    // run-session.ts (--session-env): the session's own environment, its token (if any) already in it. Anywhere else
     // (setup, a Claude chat, which may itself run on a ccd token): the account the session will use, the way the
     // talker finds it (Bruce's saved token, else the Mac's Claude login); an inherited token never counts.
     const env = sessionEnv ? process.env : childEnv(new ClaudeAuth({ path: join(STATE_DIR, TOKEN_FILE) }).token())

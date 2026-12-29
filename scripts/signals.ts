@@ -173,7 +173,7 @@ export function descendants(rows: ProcRow[], rootPid: number): Set<number> {
 }
 
 /**
- * Command line of the live claude process under the pane (scripts/run-session.sh execs into it). Shells
+^ * Command line of the live claude process under the pane (scripts/run-session.ts starts it as its child). Shells
  * and env wrappers that merely carry the same arguments are skipped; a claude installed with npm shows
  * as "node …/cli.js", the native installer's as ".../claude".
  */

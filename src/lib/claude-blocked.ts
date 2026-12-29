@@ -29,7 +29,7 @@ import { PRODUCT } from './product.ts'
 
 export type BlockedKind = 'limit' | 'login' | 'account'
 /**
- * Which sign-in the session was started on (scripts/run-session.sh notes it in SIGNIN_FILE): Bruce's own saved token
+ * Which sign-in the session was started on (scripts/run-session.ts notes it in SIGNIN_FILE): Bruce's own saved token
  * (file or keychain item), the Mac's own Claude Code login, an account ccd added, or ccd's pick of the Mac's login.
  */
 export type SigninSource = 'TOKEN' | 'MAC' | 'CCD' | 'CCD_MAIN'
@@ -233,10 +233,10 @@ export const retried = (s: Spell, now: number): Spell => ({ ...s, lastRetryAt: n
 
 // ------------------------------------------------------------------------------------------- which sign-in, and its fix
 
-/** How the live session was signed in, written by scripts/run-session.sh at every start: {"source","fp","at"}. */
+/** How the live session was signed in, written by scripts/run-session.ts at every start: {"source","fp","at"}. */
 export const SIGNIN_FILE = 'session-signin.json'
 /**
- * Bruce's saved token that Claude refused: {"fp","at"}. Set aside (scripts/run-session.sh, ClaudeAuth) until a new one
+ * Bruce's saved token that Claude refused: {"fp","at"}. Set aside (scripts/run-session.ts, ClaudeAuth) until a new one
  * is saved or TOKEN_REFUSED_FOR_MS has passed (a passing refusal must not keep a Mac whose own login can't be used from
  * the background off its token for good; fresh review, 20 Dec 2026). The watchdog also takes the mark back when the
  * Mac's login is refused after it, so the tries go back and forth between the two.
@@ -245,11 +245,11 @@ export const TOKEN_REFUSED_FILE = 'claude-token-refused.json'
 export const TOKEN_REFUSED_FOR_MS = 6 * 3600_000
 const FP = /^[0-9a-f]{16}$/
 
-/** A token's print: the first 16 hex of its SHA-256, without any whitespace (run-session.sh does the same with
+/** A token's print: the first 16 hex of its SHA-256, without any whitespace (run-session.ts does the same with
  *  `shasum -a 256 | cut -c1-16`). Never the token. */
 export const tokenPrint = (token: string): string => createHash('sha256').update(token.replace(/\s+/g, '')).digest('hex').slice(0, 16)
 
-/** The sign-in the session started at or after `startedAt` was started on, as run-session.sh noted it; null = unknown. */
+/** The sign-in the session started at or after `startedAt` was started on, as run-session.ts noted it; null = unknown. */
 export function sessionSignin(stateDir: string, startedAt: number | null): { source: 'token' | 'keychain' | 'login' | 'ccd'; fp: string | null } | null {
   try {
     const d = JSON.parse(readFileSync(join(stateDir, SIGNIN_FILE), 'utf8'))
@@ -350,7 +350,7 @@ export function writeSpell(stateDir: string, s: BridgeSpell | null): void {
   renameSync(p + '.tmp', p)
 }
 
-/** The live session's chat id, written by scripts/run-session.sh at every start (ccd or not). */
+/** The live session's chat id, written by scripts/run-session.ts at every start (ccd or not). */
 export const SESSION_CHAT_FILE = 'session-chat.json'
 export function sessionChat(stateDir: string, startedAt: number | null): string | null {
   try {

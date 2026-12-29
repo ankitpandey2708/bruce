@@ -317,7 +317,7 @@ export function sentNote(target: LostTarget, text: string, now: number, confirme
 }
 
 /**
- * The live session's chat file: the chat id scripts/run-session.sh noted at its start (<state>/session-chat.json), so
+ * The live session's chat file: the chat id scripts/run-session.ts noted at its start (<state>/session-chat.json), so
  * only words this session wrote are ever read; with no id noted, the newest chat file in the folder.
  */
 export function liveChatFile(stateDir: string, dir: string): string | null {

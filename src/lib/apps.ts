@@ -9,7 +9,7 @@
 // name, and a claude.ai connector's name is its display name ("claude.ai Slack"; code.claude.com/docs/en/managed-mcp,
 // "How serverName entries match"). Bruce's session starts with its own `--settings` (home/settings.json), so the
 // list goes there and touches nothing of hers. It is a deny list, so it is made fresh before every session start
-// (scripts/run-session.sh): `claude mcp list` (from the state folder, without Bruce's settings) names every
+// (scripts/run-session.ts): `claude mcp list` (from the state folder, without Bruce's settings) names every
 // connector the account has now; anything she hasn't kept, new ones included, is denied before the session loads.
 //
 // Defaults: the personal ones (Gmail, Google Calendar, Google Drive) on; everything else off until she says so.

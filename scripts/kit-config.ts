@@ -268,9 +268,8 @@ export function jobFor(component: 'bridge' | 'session' | 'history' | 'browser', 
       // Windows closes it over DevTools (Chrome saves its cookies then); launchd's SIGTERM does that on macOS
       ...(c.BROWSER_PORT ? { stop: { cdpPort: Number(c.BROWSER_PORT) } } : {}) }
   }
-  // the session keeper: zsh on macOS until it moves to TypeScript, which Windows runs (there is no zsh there)
-  const program = component === 'bridge' ? [c.NODE_BIN, 'src/bridge.ts']
-    : platform === 'win32' ? [c.NODE_BIN, 'scripts/session-keeper.ts'] : ['/bin/zsh', 'scripts/session-keeper.sh']
+  void platform // the same jobs on both systems
+  const program = component === 'bridge' ? [c.NODE_BIN, 'src/bridge.ts'] : [c.NODE_BIN, 'scripts/session-keeper.ts']
   return { label, program, cwd: c.KIT_DIR, env: serviceEnv(c), log: log(component === 'bridge' ? 'bridge.log' : 'session.log'),
     atLoad: true, keepAlive: true, throttle: component === 'bridge' ? 10 : 30,
     // Windows asks the bridge to stop over its own API (POST /stop), as launchd's SIGTERM does on macOS
@@ -326,7 +325,7 @@ export function sessionSettings(c: KitConfig): string {
     // The session is driven from WhatsApp, not claude.ai: no Remote Control at its start (his own setting may
     // turn it on for his other sessions; with a token it fails anyway).
     remoteControlAtStartup: false,
-    // apps from her Claude account she hasn't kept (src/lib/apps.ts): never loaded in this session. run-session.sh
+    // apps from her Claude account she hasn't kept (src/lib/apps.ts): never loaded in this session. run-session.ts
     // scans the account and rewrites this list before every start, so a connector added since is off too.
     ...(denyEntries(state).length ? { deniedMcpServers: denyEntries(state) } : {}),
     // the product's skill in his own Claude Code (claude-skill.ts) is for his other chats: this session is the product.

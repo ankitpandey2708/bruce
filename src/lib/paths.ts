@@ -28,6 +28,8 @@ function fromConfig(): Record<string, string> {
   } catch { return {} }
 }
 const CONFIG = process.env.CLAUDE_WA_NO_CONFIG ? {} : fromConfig()
+/** Every value in config.env (what the zsh scripts got from `source config.env`). */
+export const CONFIG_VALUES: Readonly<Record<string, string>> = CONFIG
 
 /** Logins, queue, logs and the switches live here; the session's deny rules keep the sensitive parts out of reach. */
 export const STATE_DIR = process.env.CLAUDE_WA_STATE || CONFIG.CLAUDE_WA_STATE || join(homedir(), `.${PRODUCT.name}`, 'state')

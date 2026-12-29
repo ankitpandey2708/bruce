@@ -204,7 +204,7 @@ export function readKeychain(k: KeychainItem): string | null {
  * Code login. Re-read at most once a minute, so a token he saves (or removes) is picked up without a restart.
  * The file is kept private (mode 600). Never logged, never in argv.
  * A token Claude refused in the session (the watchdog noted its print in claude-token-refused.json) is set aside the
- * same way the session's start does (scripts/run-session.sh): the calls use his normal login until a new token is saved.
+ * same way the session's start does (scripts/run-session.ts): the calls use his normal login until a new token is saved.
  */
 export class ClaudeAuth {
   private path: string

@@ -44,7 +44,7 @@ Work happens on `main`. No design or plan documents: this file is the record of 
 16. [x] `services.ts`: one job description (`ServiceJob`) written as a launchd file (macOS) or a Task Scheduler task + job file (Windows); `ensureLoaded` / `ensureUnloaded` / `stop` (pause) / `kickstart` / `isLoaded` on both. Mac files byte-for-byte as before (fixtures in `test/fixtures/launchd/`). Tested for real with Task Scheduler on Windows (no admin needed) and on the macOS CI machine
 17. [x] `scripts/supervise.ts`: Windows keep-alive like launchd (always / on failure / once, throttle, output to the job log, its own lines to `services.log`)
 18. [x] Callers switched: `src/bridge.ts` (people job, browser job), `scripts/browser.ts` (pause/resume/start), `scripts/features.ts` (restart after a switch); `src/lib/launchd.ts` removed
-19. [x] `secrets.ts`: `readSecret` / `saveSecret` / `deleteSecret` (`security` on macOS, input on stdin so the value never shows in `ps`; `@napi-rs/keyring` on Windows); the Claude token reader (`src/lib/reactpick.ts`, `scripts/watchdog.ts`) uses it. `run-session.sh` moves with task 30
+19. [x] `secrets.ts`: `readSecret` / `saveSecret` / `deleteSecret` (`security` on macOS, input on stdin so the value never shows in `ps`; `@napi-rs/keyring` on Windows); the Claude token reader (`src/lib/reactpick.ts`, `scripts/watchdog.ts`, `scripts/run-session.ts`) uses it
 20. [x] `keepAwake.ts`: `caffeinate -s -w` on macOS; on Windows a hidden PowerShell holding `SetThreadExecutionState(ES_CONTINUOUS|ES_SYSTEM_REQUIRED)` until the bridge ends (tested: it ends with its owner). Windows difference: it also holds on battery (caffeinate `-s` only on AC)
 21. [x] `presence.ts`: at the computer = this session on the console, not locked (no LogonUI), input within 5 min (`GetLastInputInfo`); boot time from `Win32_OperatingSystem`; `atMac` and `bootTime` in `src/lib/mac.ts` use it
 22. [x] `notify.ts`: osascript / Windows toast (PowerShell app id; title and text via environment, never in the script); `notifyMac` uses it
@@ -59,8 +59,8 @@ Work happens on `main`. No design or plan documents: this file is the record of 
 29. [x] Bruce's Chrome closed so it saves its cookies: DevTools `Browser.close` (`src/platform/chrome.ts`, tested with a real Edge/Chrome) for the hidden browser, taskkill without `/F` for the sign-in window, force only after the grace time; the browser job's stop address is its DevTools port
 
 ### Session
-30. [ ] `scripts/run-session.ts` replaces `run-session.sh` (clean env built in TS, token from file or keyring, ccd, apps scan, `signin.md`; Xcode shims Mac-only)
-31. [ ] `scripts/session-keeper.ts` replaces `session-keeper.sh` (same loop, prompts, log lines; starts the session with `new-session ... -- NODE scripts/run-session.ts`)
+30. [x] `scripts/run-session.ts` replaces `run-session.sh` on both systems (claude runs as its child; Windows environment rebuilt from an allow-list, the `env -i` equivalent; token from file or the secret store, refused-token set-aside, ccd, apps scan, `signin.md`; Apple-tools stand-ins Mac-only; session.conf is now read, never run as shell)
+31. [x] `scripts/session-keeper.ts` replaces `session-keeper.sh` on both systems (same loop, start-up prompts, dialogs, watchdog actions, log lines; restarts the bridge through `src/platform/services.ts`; reloads by ending itself when its file changes). Both zsh scripts removed; the Mac session launchd file now runs node
 32. [ ] Terminal hook: `node scripts/terminal-hook.ts` directly on Windows (`src/lib/claude-hooks.ts`)
 33. [ ] Add psmux (Windows) and tmux (macOS) to the test runs (the end-to-end test needs them)
 34. [ ] End-to-end test: fake WhatsApp → bridge → channel → keeper → a fake Claude (an MCP client, no account needed) in tmux/psmux → reply

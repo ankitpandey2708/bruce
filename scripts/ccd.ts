@@ -1,4 +1,4 @@
-// ccd for the main session (src/lib/ccd.ts has the why). Called by scripts/run-session.sh just before it starts Claude.
+// ccd for the main session (src/lib/ccd.ts has the why). Called by scripts/run-session.ts just before it starts Claude.
 //
 //   node scripts/ccd.ts session [--own-token]
 //     ccd on this Mac: asks it which account it would start on (a dry run: nothing starts, the accounts are checked),

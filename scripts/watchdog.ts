@@ -1,4 +1,4 @@
-// The self-healing watchdog: one tick every 20 s from scripts/session-keeper.sh.
+// The self-healing watchdog: one tick every 20 s from scripts/session-keeper.ts.
 //
 //   node scripts/watchdog.ts tick
 //     prints at most one line for the keeper (nothing = nothing to do or say):
@@ -267,7 +267,7 @@ async function tick(): Promise<number> {
   // the last tick stopped, so the record is never missed however much is written after it; kept until a fresh session.
   const fallbackScan = tmux && chatId ? scanFallback(join(TRANSCRIPTS, `${chatId}.jsonl`), chatId, prev.fallbackScan, tmux.startedAt - 5000) : (prev.fallbackScan ?? null)
   const fallback = tmux && chatId ? fallbackScan?.found ?? null : null
-  // Which sign-in the live session started on (run-session.sh notes it), and while a lapse lasts, the sign-in itself:
+  // Which sign-in the live session started on (run-session.ts notes it), and while a lapse lasts, the sign-in itself:
   // a fix made anywhere on the Mac (signed in again, a new token, ccd add) hands over what waited within minutes.
   const signinNote = tmux ? sessionSignin(STATE_DIR, tmux.startedAt) : null
   const source = tmux ? signinSource(signinNote, onAccount?.account ?? null) : null

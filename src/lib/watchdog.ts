@@ -1,5 +1,5 @@
 // The self-healing watchdog's rules. scripts/watchdog.ts gathers the signals every
-// 20 s (from session-keeper.sh) and calls decideWatch; the keeper carries out the
+// 20 s (from session-keeper.ts) and calls decideWatch; the keeper carries out the
 // one action it returns. Pure functions so every rule has a test.
 //
 // Why (incident 10 Nov 2026): a macOS privacy prompt froze the bridge from 13:54 to

@@ -1,5 +1,5 @@
 // Claude Code's own questions on Bruce's hidden screen (fresh-Mac run, 12 Dec 2026, NB-7: "Try the new fullscreen
-// renderer? 1. Yes, try it / 2. Not now" sat there with nobody to answer it). The keeper (scripts/session-keeper.sh)
+// renderer? 1. Yes, try it / 2. Not now" sat there with nobody to answer it). The keeper (scripts/session-keeper.ts)
 // shows this the screen every tick:
 //
 //   node scripts/dialogs.ts check < pane     prints one line: "none" | "answer <downs> <ups> <what>" | "unknown <question>"

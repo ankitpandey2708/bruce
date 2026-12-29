@@ -6,7 +6,7 @@
 //    update job (launchd's <prefix>.update, so the update is never a child of the bridge it restarts). The job tests the
 //    new version first and switches only once Bruce is free (GET /busy, below).
 //  - What an update restarts (bin/cli activate): the bridge (WhatsApp link, the quick talker, the job board, sends in
-//    flight), the keeper (session-keeper.sh) and Bruce's own browser (pages the session is using). The Claude session
+//    flight), the keeper (session-keeper.ts) and Bruce's own browser (pages the session is using). The Claude session
 //    itself (tmux) keeps running and is replaced by the watchdog once idle (the code version is part of its stamp). So
 //    the switch waits while the session is mid-turn or runs a command or a background agent, a job is on the board, a
 //    message to someone is going out, or his message is still waiting for its answer.

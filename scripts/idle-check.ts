@@ -1,4 +1,4 @@
-// Session-replacement mechanics, used by scripts/session-keeper.sh (the decisions are
+// Session-replacement mechanics, used by scripts/session-keeper.ts (the decisions are
 // made by scripts/watchdog.ts every tick; rules in src/lib/idle.ts and src/lib/watchdog.ts).
 //
 //   node scripts/idle-check.ts check

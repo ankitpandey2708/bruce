@@ -6,7 +6,7 @@ const FLAG = '--dangerously-load-development-channels server:whatsapp'
 
 test('claudeCommand skips the Mac shells that carry the same arguments', () => {
   const rows = [
-    { pid: 10, ppid: 1, command: `/bin/zsh /kit/scripts/run-session.sh` },
+    { pid: 10, ppid: 1, command: `/bin/zsh /kit/scripts/run-session.ts` },
     { pid: 11, ppid: 10, command: `/opt/homebrew/bin/claude ${FLAG}` },
     { pid: 12, ppid: 11, command: `/bin/sh -c claude ${FLAG}` },
   ]
