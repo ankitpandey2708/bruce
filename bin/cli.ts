@@ -51,6 +51,14 @@ export async function run(argv: string[], ctx: Ctx = makeCtx()): Promise<number>
   if (ctx.win && c === 'history') { const { loadConf } = await import('../src/cli/ctx.ts'); loadConf(ctx); return (await import('../src/cli/history-win.ts')).historySetup(ctx, out(ctx)) }
   if (ctx.win && c === 'voice-setup') { const { loadConf } = await import('../src/cli/ctx.ts'); loadConf(ctx); return (await import('../src/cli/voice-win.ts')).voiceSetupWin(ctx, out(ctx)) }
   if (ctx.win && c === 'update-timer') return (await import('../src/cli/update.ts')).updateTimer(ctx, out(ctx))
+  // the same on both systems (src/cli/more.ts)
+  if (['session-question', 'session-answer', 'apps', 'browser', 'vault'].includes(c)) return (await import('../src/cli/more.ts')).scripted(ctx, out(ctx), c, args)
+  if (c === 'awake') return (await import('../src/cli/more.ts')).awake(ctx, out(ctx), args)
+  // Windows forms (a Mac keeps bin/cli's until zsh goes)
+  if (ctx.win && c === 'open-whatsapp') return (await import('../src/cli/more.ts')).openWhatsApp(ctx, out(ctx), args)
+  if (ctx.win && c === 'files') return (await import('../src/cli/more.ts')).files(ctx, out(ctx))
+  if (ctx.win && c === 'get-node') return (await import('../src/cli/more.ts')).getNode(ctx, out(ctx))
+  if (ctx.win && c === 'check-name') return (await import('../src/cli/more.ts')).checkName(ctx, out(ctx))
   if (ZSH_ONLY.includes(c)) {
     if (!ctx.win) return zsh(ctx, [c, ...args])
     out(ctx).say(`${ctx.name} ${c} is not on Windows yet.`)

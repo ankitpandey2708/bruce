@@ -8767,7 +8767,9 @@ async function main(): Promise<void> {
   // the WhatsApp link: one saved login for this process, never a code shown here (src/lib/auth-state.ts)
   const wa = standinSock ? null : await realWhatsApp(sessionDir, { requireLinked: true })
   // Windows: with old chats on, WhatsApp for Windows is opened minimized now if its window is not up (it reads only with one)
-  if (winHistory && !standinSock && isOn(settings, 'history') && winHistory.policyValue() === winHistory.POLICY_VALUE)
+  // ...unless he said to leave it alone (open-whatsapp off)
+  const leaveWhatsApp = (() => { try { return JSON.parse(readFileSync(join(STATE_DIR, 'open-whatsapp.json'), 'utf8')).on === false } catch { return false } })()
+  if (winHistory && !standinSock && !leaveWhatsApp && isOn(settings, 'history') && winHistory.policyValue() === winHistory.POLICY_VALUE)
     void winHistory.openWhatsAppMinimized().then(ok => log('whatsapp_app_opened', { ok }), () => {})
   const bridge = new Bridge({
     stateDir: STATE_DIR,
