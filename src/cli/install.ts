@@ -157,7 +157,7 @@ export async function install(ctx: Ctx, _args: string[]): Promise<number> {
 }
 
 /** "Label…" while it runs, output to the log; the ✓ line comes from the caller. */
-async function step<T>(ctx: Ctx, o: Out, label: string, f: () => T | Promise<T>): Promise<T> {
+export async function step<T>(ctx: Ctx, o: Out, label: string, f: () => T | Promise<T>): Promise<T> {
   if (ctx.fancy) process.stdout.write(`  ${o.L.SKY}…${o.L.R}  ${label}`); else o.say(`  ${label}...`)
   const r = await f()
   if (ctx.fancy) process.stdout.write('\r\x1b[K')
@@ -242,7 +242,7 @@ export function linkCommand(ctx: Ctx): string {
 export const launcherShim = (target: string) => `@"${target}" %* & call exit /b %%errorlevel%%\r\n`
 
 
-async function appsScreen(ctx: Ctx, o: Out): Promise<void> {
+export async function appsScreen(ctx: Ctx, o: Out): Promise<void> {
   kit(ctx, cur(ctx, 'scripts', 'apps.ts'), ['scan'], { capture: true, log: true })
   const list = kit(ctx, cur(ctx, 'scripts', 'apps.ts'), ['list', '--told'], { capture: true }).stdout.trimEnd()
   if (!list.includes('•')) return
@@ -266,7 +266,7 @@ const newer = (a: string, b: string) => {
   return false
 }
 
-async function tellWhatsNew(ctx: Ctx): Promise<void> {
+export async function tellWhatsNew(ctx: Ctx): Promise<void> {
   const v = ctx.version
   let news = ''
   try {
@@ -279,7 +279,8 @@ async function tellWhatsNew(ctx: Ctx): Promise<void> {
   if (await bridgeGet(ctx, '/ping') && await isLoaded(label(ctx, 'bridge'))) await kickstart(label(ctx, 'bridge'), { kill: true })
 }
 
-function finishScreen(ctx: Ctx, o: Out, linked: boolean, why: string): void {
+export function finishScreen(ctx: Ctx, o: Out, linked: boolean, why: string, next = ''): void {
+  const here = `this ${ctx.device}`, term = ctx.win ? 'in a terminal' : 'in Terminal'
   const hooked = kit(ctx, cur(ctx, 'scripts', 'kit-config.ts'), ['hooked'], { capture: true }).status === 0
   const skilled = kit(ctx, cur(ctx, 'scripts', 'kit-config.ts'), ['skilled'], { capture: true }).status === 0
   const { B, D, R, SKY, TEAL, AMBER } = o.L, me = ctx.me
@@ -291,18 +292,20 @@ function finishScreen(ctx: Ctx, o: Out, linked: boolean, why: string): void {
       o.say(why === 'no_code' ? `Done, except WhatsApp isn't linked: it sent no code to scan, so ${ctx.title} can't answer. ${NO_CODE_CHECK(ctx)} Then ask Claude to link ${ctx.title}'s WhatsApp.`
         : why === 'refused' ? `Done, except WhatsApp isn't linked: it turned the link down, so ${ctx.title} can't answer. Ask Claude to link ${ctx.title}'s WhatsApp: that shows a new code.`
           : `Done, except WhatsApp isn't linked yet, so ${ctx.title} can't answer. When you have your phone, ask Claude to link ${ctx.title}'s WhatsApp.`)
-      if (hooked) o.say("Once it's linked, any Claude chat on this PC can WhatsApp someone after the person's yes (typed in a Claude Code chat in a terminal; on WhatsApp from the Claude app): it added two small hooks to their Claude Code settings.")
-      if (skilled) o.say(`Every Claude Code chat on this PC now knows ${ctx.title}: it added a small skill to their Claude Code.`)
-      o.say('It starts by itself at login.')
+      if (hooked) o.say(`Once it's linked, any Claude chat on ${here} can WhatsApp someone after the person's yes (typed in a Claude Code chat ${term}; on WhatsApp from the Claude app): it added two small hooks to their Claude Code settings.`)
+      if (skilled) o.say(`Every Claude Code chat on ${here} now knows ${ctx.title}: it added a small skill to their Claude Code.`)
+      o.say('It starts by itself at login and updates itself.')
       o.say(`To see how it is, link WhatsApp or remove it: ${me} again`)
+      if (next) o.say(next)
       return
     }
     o.say('Done. Now: open WhatsApp on your phone, search your own name to find Message yourself, and pin it.')
     o.say("Replies there won't buzz your phone: they come from your own number. Say hi. Type settings any time.")
-    if (hooked) o.say("Any Claude chat on this PC can now WhatsApp someone after the person's yes (typed in a Claude Code chat in a terminal; on WhatsApp from the Claude app): it added two small hooks to their Claude Code settings.")
-    if (skilled) o.say(`Every Claude Code chat on this PC now knows ${ctx.title}: it added a small skill to their Claude Code.`)
-    o.say("Everything else happens in WhatsApp: settings, turning things off, asking if it's there. It starts by itself at login.")
+    if (hooked) o.say("Any Claude chat on ${here} can now WhatsApp someone after the person's yes (typed in a Claude Code chat ${term}; on WhatsApp from the Claude app): it added two small hooks to their Claude Code settings.")
+    if (skilled) o.say(`Every Claude Code chat on ${here} now knows ${ctx.title}: it added a small skill to their Claude Code.`)
+    o.say("Everything else happens in WhatsApp: settings, turning things off, asking if it's there. It starts by itself at login and updates itself.")
     o.say(`To see how it is, link WhatsApp again or remove it: ${me} again`)
+    if (next) o.say(next)
     return
   }
   o.rule(); o.say('')
@@ -313,7 +316,7 @@ function finishScreen(ctx: Ctx, o: Out, linked: boolean, why: string): void {
     o.say('')
     if (hooked) { o.say(`  ${D}Once it's linked, any Claude Code chat here can WhatsApp someone after your${R}`); o.say(`  ${D}yes: it added two small hooks to your Claude Code.${R}`) }
     if (skilled) { o.say(`  ${D}Every Claude Code chat here now knows ${ctx.title}: it added a small skill to${R}`); o.say(`  ${D}your Claude Code.${R}`) }
-    o.say(''); o.say(`  ${D}It starts by itself at login. To see how it is or to remove it:${R}`); o.say(`  ${SKY}${me} again${R}`); o.say('')
+    o.say(''); o.say(`  ${D}It starts by itself at login and updates itself. To see how it is or to remove it:${R}`); o.say(`  ${SKY}${me} again${R}`); o.say('')
     return
   }
   o.say(`  ${TEAL}${B}✓${R}  ${B}You're set up.${R} ${D}Now, on your phone:${R}`)
@@ -327,7 +330,7 @@ function finishScreen(ctx: Ctx, o: Out, linked: boolean, why: string): void {
   if (hooked) o.say(`  ${D}Any Claude Code chat here can now WhatsApp someone after your yes: it added two small hooks to your Claude Code.${R}`)
   if (skilled) o.say(`  ${D}Every Claude Code chat here now knows ${ctx.title}: it added a small skill to your Claude Code.${R}`)
   o.say('')
-  o.say(`  ${D}It starts by itself at login. To see how it is, link WhatsApp again or remove it:${R}`)
+  o.say(`  ${D}It starts by itself at login and updates itself. To see how it is, link WhatsApp again or remove it:${R}`)
   o.say(`  ${SKY}${me} again${R}`)
   o.say('')
 }

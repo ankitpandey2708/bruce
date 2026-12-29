@@ -1,6 +1,7 @@
 // The Mac forms of the smaller commands (src/cli/mac.ts), moved from bin/cli (zsh).
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -57,4 +58,34 @@ test('check-name: an earlier install under a former name stops the setup', { ski
     assert.throws(() => checkNameMac(s.ctx, s.o))
     assert.match(s.lines.join('\n'), new RegExp(`called ${former}`))
   } finally { s.done() }
+})
+
+// The setup on a Mac, through the launcher (bin/cli, run as older versions and the installer run it: /bin/zsh bin/cli)
+const MAC = process.platform === 'darwin'
+function setupRun(extra: Record<string, string>) {
+  const dir = mkdtempSync(join(tmpdir(), 'mac-setup-')), home = join(dir, 'home'), app = join(home, '.bruce'), tools = join(dir, 'tools'), reports = join(dir, 'reports.jsonl')
+  mkdirSync(home); mkdirSync(tools)
+  const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(BRUCE_|CLAUDE_WA_)/.test(k)))
+  Object.assign(env, { HOME: home, BRUCE_HOME: app, BRUCE_SANDBOX: dir, BRUCE_PLAIN: '1', BRUCE_STANDIN: '1', BRUCE_TOOL_DIRS: tools, BRUCE_PROBLEM_URL: `file:${reports}`, BRUCE_LABEL_PREFIX: `local.bruce.sbx${process.pid}`, ...extra })
+  const kit = new URL('..', import.meta.url).pathname
+  const r = spawnSync('/bin/zsh', [join(kit, 'bin', 'cli'), 'install'], { env, encoding: 'utf8', timeout: 120_000 })
+  let rep = ''; try { rep = readFileSync(reports, 'utf8') } catch {}
+  rmSync(dir, { recursive: true, force: true })
+  return { out: r.stdout + r.stderr, code: r.status, rep }
+}
+
+test('setup on too old a Mac says so first and installs nothing', { skip: !MAC && 'macOS only' }, () => {
+  const r = setupRun({ BRUCE_MACOS: '12.7.6' })
+  assert.equal(r.code, 1)
+  assert.match(r.out, /This Mac has macOS 12\.7\.6\. Bruce needs macOS 13\.5 or newer\./)
+  assert.doesNotMatch(r.out, /Welcome|Checking your Mac/)
+})
+
+test('setup by someone who is not an administrator, on a Mac without tmux: one clear stop, reported as ADMIN', { skip: !MAC && 'macOS only' }, () => {
+  const r = setupRun({ BRUCE_ADMIN: '0' })
+  assert.equal(r.code, 1, r.out)
+  assert.match(r.out, /Setting it up on this Mac\./)
+  assert.match(r.out, /ok: macOS \d+/)
+  assert.match(r.out, /isn't an administrator, and Bruce needs one tool \(tmux\)/)
+  assert.equal(JSON.parse(r.rep.trim().split('\n').at(-1)!).code, 'ADMIN', 'the step, and nothing of the person\'s')
 })

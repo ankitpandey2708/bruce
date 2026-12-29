@@ -1,6 +1,6 @@
-// The command line's words, written down from bin/cli (zsh) and held to by bin/cli.ts. On macOS every case runs
-// against both (the zsh one is the reference while commands move); on Windows against bin/cli.ts, in its own words
-// where Windows differs (the command's path, "a terminal").
+// The command line's words, held to by bin/cli.ts. On macOS every case runs both ways: bin/cli.ts itself, and bin/cli
+// (the launcher) as older versions and the installer start it, /bin/zsh bin/cli; on Windows bin/cli.ts, in its own
+// words where Windows differs (the command's path, "a terminal").
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
@@ -13,7 +13,7 @@ import { removeLink, setLink } from '../src/platform/links.ts'
 const KIT = fileURLToPath(new URL('..', import.meta.url)).replace(/[\\/]$/, '')
 const WIN = process.platform === 'win32'
 const VERSION = JSON.parse(readFileSync(join(KIT, 'package.json'), 'utf8')).version
-const IMPLS: [string, string[]][] = [['cli.ts', [process.execPath, join(KIT, 'bin', 'cli.ts')]], ...(process.platform === 'darwin' ? [['zsh', ['/bin/zsh', join(KIT, 'bin', 'cli')]] as [string, string[]]] : [])]
+const IMPLS: [string, string[]][] = [['cli.ts', [process.execPath, join(KIT, 'bin', 'cli.ts')]], ...(process.platform === 'darwin' ? [['launcher', ['/bin/zsh', join(KIT, 'bin', 'cli')]] as [string, string[]]] : [])]
 
 type Sb = { dir: string; app: string; env: NodeJS.ProcessEnv; me: string; meFull: string }
 function sandbox(): Sb {

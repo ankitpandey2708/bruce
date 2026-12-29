@@ -37,8 +37,10 @@ jobs:
 
   macos:
     if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
-    runs-on: macos-latest
-    timeout-minutes: 10
+    # Intel: GitHub's Apple-silicon Macs were out of capacity (29 Dec 2026: no machine for any Mac job since 15:30,
+    # "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times")
+    runs-on: macos-15-intel
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

@@ -1,24 +1,18 @@
-// The product's command line (`<name> <command>`), on macOS and Windows. Commands moved to TypeScript run here; on a
-// Mac the rest still go to bin/cli (zsh) until they move too; on Windows those say they are not there yet.
+// The product's command line (`<name> <command>`), on macOS and Windows: every command, in TypeScript. bin/cli (a Mac)
+// and bin/<name>.cmd (Windows) only find Node and start this.
 // With no terminal (an agent runs it, or <NAME>_PLAIN=1) it prints plain lines and asks nothing.
-import { spawnSync } from 'node:child_process'
 import { existsSync, lstatSync } from 'node:fs'
 import { join } from 'node:path'
 import { CliExit, ensureLogs, makeCtx, out, sandboxProblem, type Ctx } from '../src/cli/ctx.ts'
 import * as cmd from '../src/cli/commands.ts'
 
-/** Every command bin/cli knows: the ones not moved yet go there (macOS). */
-const ZSH_ONLY: string[] = []
 
 async function install(ctx: Ctx, args: string[]): Promise<number> {
-  if (!ctx.win) return zsh(ctx, ['install', ...args])
+  if (!ctx.win) { const { installMac } = await import('../src/cli/install-mac.ts'); return installMac(ctx, args) }
   const { install: winInstall } = await import('../src/cli/install.ts')
   return winInstall(ctx, args)
 }
 
-function zsh(ctx: Ctx, argv: string[]): number {
-  return spawnSync('/bin/zsh', [join(ctx.root, 'bin', 'cli'), ...argv], { stdio: 'inherit', env: ctx.env }).status ?? 1
-}
 
 export async function run(argv: string[], ctx: Ctx = makeCtx()): Promise<number> {
   const problem = sandboxProblem(ctx)
@@ -54,7 +48,7 @@ export async function run(argv: string[], ctx: Ctx = makeCtx()): Promise<number>
   // the same on both systems (src/cli/more.ts)
   if (['session-question', 'session-answer', 'apps', 'browser', 'vault'].includes(c)) return (await import('../src/cli/more.ts')).scripted(ctx, out(ctx), c, args)
   if (c === 'awake') return (await import('../src/cli/more.ts')).awake(ctx, out(ctx), args)
-  // Windows forms (a Mac keeps bin/cli's until zsh goes)
+  // Windows forms (the Mac's are in src/cli/mac.ts, below)
   if (ctx.win && c === 'open-whatsapp') return (await import('../src/cli/more.ts')).openWhatsApp(ctx, out(ctx), args)
   if (ctx.win && c === 'files') return (await import('../src/cli/more.ts')).files(ctx, out(ctx))
   if (ctx.win && c === 'get-node') return (await import('../src/cli/more.ts')).getNode(ctx, out(ctx))
@@ -70,11 +64,6 @@ export async function run(argv: string[], ctx: Ctx = makeCtx()): Promise<number>
       case 'voice-setup': return m.voiceSetupMac(ctx, o)
       case 'history': return m.historySetupMac(ctx, o)
     }
-  }
-  if (ZSH_ONLY.includes(c)) {
-    if (!ctx.win) return zsh(ctx, [c, ...args])
-    out(ctx).say(`${ctx.name} ${c} is not on Windows yet.`)
-    return 2
   }
   out(ctx).say(`Unknown command: ${c}`)
   cmd.help(ctx)
