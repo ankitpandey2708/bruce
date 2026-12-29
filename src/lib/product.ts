@@ -4,7 +4,7 @@
 
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { join, win32 } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { tilde, trimSep } from '../platform/pathText.ts'
 
@@ -57,7 +57,9 @@ export const CLI = (p: Product = PRODUCT) => `~/.${p.name}/current/bin/cli`
  * How Claude runs the product's command in one of his Claude Code chats: the version in use, by its full path (the
  * `<name>` command may not be on PATH, and nothing depends on it). Without an installed folder: the usual place.
  */
-export function cliPath(appDir: string, home = process.env.HOME ?? '', p: Product = PRODUCT): string {
+export function cliPath(appDir: string, home = process.env.HOME ?? '', p: Product = PRODUCT, platform: NodeJS.Platform = process.platform): string {
+  // Windows: the launcher by its full path (Git Bash, PowerShell and cmd all run it so), quoted when it holds a space
+  if (platform === 'win32') { const f = win32.join(appDir || win32.join(home || homedir(), `.${p.name}`), 'current', 'bin', `${p.name}.cmd`); return /\s/.test(f) ? `"${f}"` : f }
   if (!appDir) return CLI(p)
   const cli = `${appDir}/current/bin/cli`
   const short = tilde(cli, home)

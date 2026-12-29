@@ -20,6 +20,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, unlinkSync,
 import { join } from 'node:path'
 import { APP_DIR, PORT, STATE_DIR } from '../src/lib/paths.ts'
 import { PRODUCT, cliPath } from '../src/lib/product.ts'
+import { pcWords } from '../src/lib/os-words.ts'
 
 const TIMEOUT_MS = Number(process.env.CLAUDE_WA_HOOK_TIMEOUT_MS ?? 0) || null // default: 12 s at a reply end (it may wait for a send), 6 s on a prompt
 const SESSION = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -35,13 +36,13 @@ const N = PRODUCT.name
 const CMD = cliPath(APP_DIR) // what Claude runs (never assumes the optional command is on PATH)
 
 /** What Claude is told, once per chat, when he names WhatsApp and nothing is waiting. */
-export const HINT = [
+export const HINT = pcWords([
   `${PRODUCT.title}, the WhatsApp assistant on this Mac, lets you message people on WhatsApp from this chat. Nothing goes without the user's own typed yes here.`,
   `To send someone a WhatsApp message for the user, put the exact words up for their yes: ${CMD} message '{"items":[{"to":"exact chat name","messages":["first bubble","second bubble"]}],"note":"one line for them"}'`,
   `Find the exact chat name first with: ${CMD} chats NAME. More (a send time, other wordings): ${CMD} message --help. To send something to the user's own WhatsApp (their Message yourself chat, nobody else), use: ${CMD} message --me "text"`,
   'Claude Code shows them the words under your reply when it ends: end that reply right after, with no question or offer, and don\'t paste the words again.',
   'Their next message is the answer: yes sends, no drops, anything else leaves it unsent and they are told so in one line. Then don\'t put it up again unless they ask.',
-].join('\n')
+].join('\n'))
 
 async function main(): Promise<void> {
   if ((process.env.CLAUDE_CODE_ENTRYPOINT ?? 'cli') !== 'cli') return

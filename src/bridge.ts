@@ -91,6 +91,7 @@ import { DEFAULT_MINUTES as TALK_DEFAULT_MINUTES, DIGEST_MS as TALK_DIGEST_MS, G
 import { ContactError, LOOKUPS_PER_DAY, NewContacts, contactRefsOf, errText, hisOwnWords, homeCode, isContactRef, normalizePhone, numberInWords, numberLike } from './lib/new-contacts.ts'
 import { BetError, Bets, betEventText, betLine, dueLine, isBetTrigger, renderBets, scoreLine } from './lib/bets.ts'
 import { isInside, lastPart } from './platform/pathText.ts'
+import { pcWords } from './lib/os-words.ts'
 
 export { STATE_DIR }
 export const DEFAULT_PORT = PORT
@@ -5677,7 +5678,8 @@ export class Bridge {
     const jid = this.selfJid
     if (!jid) throw new BridgeError(503, 'WhatsApp not connected yet')
     // Only the bridge may use its marks; the session's text can't imitate a real send check or report.
-    const body = raw ? text.trim() : toWhatsApp(text.split(BRIDGE_MARK).join('').split(SEND_MARK).join('').split(EMAIL_MARK).join(''))
+    // the bridge's own notices are written for the Mac: on Windows they say PC (pcWords); an agent's quoted words stay as they are
+    const body = raw ? (peer ? text.trim() : pcWords(text.trim())) : toWhatsApp(text.split(BRIDGE_MARK).join('').split(SEND_MARK).join('').split(EMAIL_MARK).join(''))
     const prefix = this.d.selfPrefix ?? ''
     const pieces = chunk(body, MAX_CHUNK - prefix.length)
     const ids: string[] = []

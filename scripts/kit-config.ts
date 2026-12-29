@@ -37,6 +37,7 @@ import { TOOLS } from '../src/channel.ts'
 export const OWN_TOOLS = [...TOOLS.map(t => t.name), 'draft_messages', 'show_draft', 'draft_status']
 import { createServer } from 'node:net'
 import { tilde, trimSep } from '../src/platform/pathText.ts'
+import { forOs } from '../src/lib/os-words.ts'
 import { makePrivate } from '../src/platform/privateDir.ts'
 
 export const KIT = trimSep(fileURLToPath(new URL('..', import.meta.url)))
@@ -297,7 +298,7 @@ export const SIDE_RULES: [Feature, string][] = [
   ['bets', 'bets.md'],
 ]
 /** The product's words in the rules that differ per Mac: the add-ons folder and the add-on check command. */
-export const fillRules = (text: string, addonsDir: string, addonCheck: string): string => text.replaceAll('{{ADDONS_DIR}}', addonsDir).replaceAll('{{ADDON_CHECK}}', addonCheck)
+export const fillRules = (text: string, addonsDir: string, addonCheck: string, platform: NodeJS.Platform = process.platform): string => forOs(text.replaceAll('{{ADDONS_DIR}}', addonsDir).replaceAll('{{ADDON_CHECK}}', addonCheck), platform)
 
 /**
  * The session's own settings: deny rules that keep the WhatsApp login, the two tokens, the bridge's queue
@@ -557,7 +558,7 @@ export function writeFiles(c: KitConfig): string[] {
 export function claudeSkill(c: KitConfig, s: KitSettings): string[] {
   if (!c.APP_DIR || !c.CLAUDE_CONFIG_DIR) return []
   try {
-    const template = readFileSync(join(c.KIT_DIR, 'home', 'claude-skill.md'), 'utf8')
+    const template = forOs(readFileSync(join(c.KIT_DIR, 'home', 'claude-skill.md'), 'utf8'))
     const home = homedir()
     const short = (p: string) => tilde(p, home)
     // Bruce's A2A address and its token's file (the bridge's port + 2: src/lib/a2a-gateway.ts)
