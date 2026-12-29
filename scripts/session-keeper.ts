@@ -45,6 +45,10 @@ const USER = process.env.USER || process.env.USERNAME || userInfo().username
 process.env.USER ??= USER
 process.env.LOGNAME ??= USER
 
+// psmux would leave a hidden spare server (__warm__) behind, started in the kit's home folder: it outlives the session
+// and holds the folder, so uninstall can't remove it. Bruce makes one session, so the spare buys nothing (psmux's docs:
+// docs/warm-sessions.md, "Disabling Warm Sessions"). Set here, it goes to every psmux call and to the session's server.
+if (WIN) process.env.PSMUX_NO_WARM = '1'
 const tmux = (args: string[], timeout = 15_000): string | null => {
   try { return execFileSync(TMUX, args, { encoding: 'utf8', timeout, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }) } catch { return null }
 }

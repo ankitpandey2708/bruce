@@ -272,7 +272,12 @@ export async function uninstall(ctx: Ctx, args: string[]): Promise<number> {
   if ((ctx.app === join(ctx.home, `.${ctx.name}`) || ctx.sandbox) && ctx.app.length > 8) {
     for (const l of ['current', 'previous']) try { removeLink(join(ctx.app, l)) } catch {}
     process.chdir(ctx.home) // never inside the folder being removed
-    rmSync(ctx.app, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+    try { rmSync(ctx.app, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }) } catch (e) {
+      // a program still has a file open inside it (Windows): everything else is gone; say what is left, no stack trace
+      log(ctx, `uninstall: ${ctx.app} not fully removed: ${(e as Error).message}`)
+      o.warn(`${short(ctx, ctx.app)} could not be removed completely`, 'a program still has a file in it open: sign out and in, then delete that folder')
+      return 1
+    }
   }
   o.ok(`${short(ctx, ctx.app)} removed`, `the voice model in ${ctx.win ? '~\\models\\whisper' : '~/models/whisper'} stays`)
   return 0
