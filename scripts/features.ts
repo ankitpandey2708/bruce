@@ -16,7 +16,7 @@ import { CLI } from '../src/lib/product.ts'
 import { appsStamp } from '../src/lib/apps.ts'
 import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { CHAT_LABELS, CODE_VERSION, FEATURE_NAMES, FEATURES, type Feature, HEADS_UP_LABEL, NEEDS, isOn, needsAll, partNamed, readSettings, sessionTag, writeSettings } from '../src/lib/features.ts'
+import { historyReadable, CHAT_LABELS, CODE_VERSION, FEATURE_NAMES, FEATURES, type Feature, HEADS_UP_LABEL, NEEDS, isOn, needsAll, partNamed, readSettings, sessionTag, writeSettings } from '../src/lib/features.ts'
 import { recordChoice } from '../src/lib/your-changes.ts'
 import { STATE_DIR } from '../src/lib/paths.ts'
 import { addonsDirFor, addonsStamp } from '../src/lib/addons.ts'
@@ -96,7 +96,7 @@ try {
   else if (mode === 'tag') say(sessionTag(s, undefined, [(isOn(s, 'addons') ? addonsStamp(addonsDirFor(STATE_DIR), STATE_DIR) : '') + appsStamp(STATE_DIR), connectStamp(STATE_DIR) ? `c:${connectStamp(STATE_DIR)}` : ''].filter(Boolean).join('|')))
   else if (mode === 'chat') {
     // the same truth as "settings" in the chat: parts that need old chats wait for the laptop switch
-    const helper = existsSync(join(STATE_DIR, 'history-helper.sock'))
+    const helper = historyReadable(STATE_DIR)
     // and parts that can't work on this Mac (email on a token sign-in, Vault where it can't run): ⬜ and their line
     const blocked = blockedParts(s, { stateDir: STATE_DIR, vault: realVault({ stateDir: STATE_DIR }), tokenKeychain: process.env.CLAUDE_WA_TOKEN_KEYCHAIN })
     for (const [f, label] of CHAT_LABELS) {
@@ -118,7 +118,7 @@ try {
     // the daily task lives in the bridge: only while it runs (a stopped bridge ignores the task of a part that is off,
     // and starting the services sets it again)
     if (running && (f === 'headsUp' || f === 'reminders' || f === 'history')) await headsUp(isOn(s, 'headsUp'))
-    if (f === 'history' && mode === 'on' && !existsSync(join(STATE_DIR, 'history-helper.sock'))) say(`Chat history also needs the helper: ${CLI()} history`)
+    if (f === 'history' && mode === 'on' && !historyReadable(STATE_DIR)) say(process.platform === 'win32' ? `Old chats also need one yes on this PC: ${CLI()} history` : `Chat history also needs the helper: ${CLI()} history`)
   } else if (mode === 'prefix') {
     if (a === undefined) throw new Error('usage: prefix "TEXT" (use "" for none)')
     s.replyPrefix = a === '' ? '' : a.endsWith(' ') ? a : a + ' '

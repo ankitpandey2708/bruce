@@ -7,6 +7,7 @@
 // Change them with: node scripts/features.ts list | on NAME | off NAME | prefix TEXT | model NAME [EFFORT]
 
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { policyValue, POLICY_VALUE } from './history-windows.ts'
 import { join } from 'node:path'
 import { RULE_DEFAULTS, RULE_NAMES, type Rule } from './rules.ts'
 
@@ -277,7 +278,13 @@ export type AllOn = { before: KitSettings; after: KitSettings; switchedOn: Featu
 export type AllOnNote = { version: string; at: string; switchedOn: Feature[]; tell: boolean; toldAt?: string }
 
 /** Not due (null) for a new install (no file yet), a file saved by 0.6.1 or later, or once the switch-on is noted. */
-export function allOnDue(stateDir: string, historyReady = existsSync(join(stateDir, 'history-helper.sock'))): AllOn | null {
+/** Can old chats be read on this computer? Mac: the history helper runs (its socket); Windows: WhatsApp's old-chats value is set. */
+export function historyReadable(stateDir: string): boolean {
+  if (process.platform !== 'win32') return existsSync(join(stateDir, 'history-helper.sock'))
+  return policyValue() === POLICY_VALUE
+}
+
+export function allOnDue(stateDir: string, historyReady = historyReadable(stateDir)): AllOn | null {
   const p = join(stateDir, SETTINGS_FILE)
   if (!existsSync(p) || existsSync(join(stateDir, ALL_ON_FILE))) return null
   const j = readRaw(p)

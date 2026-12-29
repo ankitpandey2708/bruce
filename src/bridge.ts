@@ -55,7 +55,7 @@ import { transcriptTail } from './lib/claude-blocked.ts'
 import { CLAUDE_BIN, ClaudeAuth, TOKEN_FILE, makePicker, type Picker } from './lib/reactpick.ts'
 import { ccdState } from './lib/ccd.ts'
 import { APP_DIR, CLAUDE_CONFIG_DIR, CONFIG_FILE_PATH, HOME_DIR, isMain, KIT_DIR, PORT, SESSION_TRANSCRIPTS, STANDIN, STATE_DIR, TMUX_NAME } from './lib/paths.ts'
-import { type AllOn, CHAT_LABELS, CODE_VERSION, DEFAULTS, type Feature, FEATURE_NAMES, HEADS_UP_LABEL, type KitSettings, allOnDue, allOnLine, commitAllOn, isEaTask, isOn, isSettingsAsk, markAllOnTold, parseSwitch, readAllOn, readSettings, ruleOn, writeSettings } from './lib/features.ts'
+import { type AllOn, CHAT_LABELS, CODE_VERSION, DEFAULTS, type Feature, FEATURE_NAMES, HEADS_UP_LABEL, type KitSettings, allOnDue, allOnLine, historyReadable, commitAllOn, isEaTask, isOn, isSettingsAsk, markAllOnTold, parseSwitch, readAllOn, readSettings, ruleOn, writeSettings } from './lib/features.ts'
 import { RULE_NAMES, type Rule, isRulesAsk, parseRule, ruleAskText, ruleChangedText, ruleLabel, ruleNamed, rulesText } from './lib/rules.ts'
 import { type How, type Offer, afterUpdate, keptText, labelOfKey, openOffers, parseTakeNew, readLedger, recordChoice, tookNew, withValue } from './lib/your-changes.ts'
 import { SPAM_WINDOW_MS, coldRefusal } from './lib/spam.ts'
@@ -8780,7 +8780,7 @@ async function main(): Promise<void> {
     typeIntoTab: (pid, text, label) => typeIntoTabImpl(pid, text, label),
     // Bruce's own A2A address, only while the part (Agent-to-agent) is on: 127.0.0.1, the bridge's port + 2, its own token
     a2aGateway: gatewayDeps(settings, STATE_DIR, DEFAULT_PORT),
-    historyReady: winHistory ? winReady(winHistory.policyValue, winHistory.POLICY_VALUE) : () => existsSync(join(STATE_DIR, 'history-helper.sock')),
+    historyReady: winHistory ? winReady(winHistory.policyValue, winHistory.POLICY_VALUE) : () => historyReadable(STATE_DIR),
     // the phone alert's test push: only a real install reaches ntfy (a stand-in or a test never posts anywhere)
     phoneAlertFetch: STANDIN || process.env.CLAUDE_WA_NO_CONFIG ? null : fetch,
     // tell the Bruce team: only a real install asks and sends (a stand-in or a test never reaches the makers)
