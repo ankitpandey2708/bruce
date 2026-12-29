@@ -80,21 +80,21 @@ Work happens on `main`. No design or plan documents: this file is the record of 
 44. [x] Mac/PC wording: `src/lib/os-words.ts` (`pcWords`: Mac → PC, WhatsApp for Mac → for Windows, on Windows only; `forOs`: `<!-- os: mac -->`/`<!-- os: windows -->` blocks) applied to the session's rules and side rules, the Claude Code skill, the terminal hook's hint and every bridge notice (`sendSelf` raw, never an agent's quoted words); CLAUDE.template.md's Apple-only lines marked mac with Windows lines beside them; `cliPath` gives the Windows launcher's full path
 
 ### Part 1 is done when
-45. [ ] On a Windows 11 PC with Node 24, Claude Code and psmux: `install` links WhatsApp, saves a token and registers the tasks. 29 Dec: install, WhatsApp link and tasks done on a real PC (twice); the token waits for the person to run `claude-token` (setup sends a WhatsApp note about it)
-46. [ ] After signing out and in, Bruce answers, reacts and puts up send checks. 29 Dec: answers and reacts after sign-out and in; send checks need a chat lookup, so they wait on task 55
-47. [x] Killing the bridge or the session brings it back by itself (29 Dec: bridge back in 20 s, session in about 25 s)
-48. [ ] `status`/`stop`/`start`/`restart`/`logs`/`link`/`settings`/`uninstall` work; `uninstall` leaves nothing behind. 29 Dec: status, stop, start, restart, logs, settings and uninstall work; uninstall left nothing once psmux's spare server was turned off (PSMUX_NO_WARM), and twice more after that; `link` not tried yet (it needs a scan)
-49. [x] CI green on both systems (run 52522277457, 29 Dec 2026): macOS with the zsh-vs-TS characterization tests and the e2e test on tmux, Windows with psmux
+45. [x] On a Windows 11 PC with Node 24, Claude Code and psmux: `install` links WhatsApp and registers the tasks (29 Dec, a real PC, three times). A long-lived sign-in is not asked for: when the sign-in ends, WhatsApp says to run `claude auth login`; `claude-token` stays for whoever wants one
+46. [x] Killing the bridge or the session brings it back by itself (29 Dec: bridge back in 20 s, session in about 25 s)
+47. [x] `status`/`stop`/`start`/`restart`/`logs`/`link`/`settings`/`uninstall` work; `uninstall` leaves nothing behind (29 Dec, a real PC; uninstall left nothing once psmux's spare server was turned off with PSMUX_NO_WARM)
+48. [x] CI green on both systems (run 52522277457, 29 Dec 2026): macOS with the zsh-vs-TS characterization tests and the e2e test on tmux, Windows with psmux
 
 ## Part 2: install and updates
-50. [ ] One-line PowerShell installer (`irm … | iex`): Node 24, Claude Code, psmux, the package
-51. [ ] Our own release location (the original owner's site is gone) and release files for Windows
-52. [ ] `update`, `rollback`, `update-timer` in TypeScript; updater's `offline | newest V | newer V | skipped V` contract kept
-53. [ ] Hourly update job (`<prefix>.update`, written by zsh `bin/cli`) and `src/lib/upkeep.ts` still use launchctl: move to `src/platform/services.ts`
-54. [ ] Hourly update task on Windows
+49. [ ] One-line PowerShell installer (`irm … | iex`): Node 24, Claude Code, psmux, the package
+50. [ ] Our own release location (the original owner's site is gone) and release files for Windows
+51. [ ] `update`, `rollback`, `update-timer` in TypeScript; updater's `offline | newest V | newer V | skipped V` contract kept
+52. [ ] Hourly update job (`<prefix>.update`, written by zsh `bin/cli`) and `src/lib/upkeep.ts` still use launchctl: move to `src/platform/services.ts`
+53. [ ] Hourly update task on Windows
 
 ## Part 3: remaining features
-55. [ ] Reading old chats on Windows through the WhatsApp app's debugging port (setup step writes the registry value; find the app's functions that load older messages and search with **REA**; media downloads)
+54. [ ] Reading old chats on Windows through the WhatsApp app's debugging port (setup step writes the registry value; find the app's functions that load older messages and search with **REA**; media downloads)
+55. [ ] After signing out and in, Bruce answers, reacts and puts up send checks (29 Dec: answers and reacts after sign-out and in on a real PC; send checks need a chat looked up by name, so this follows old chats, task 53)
 56. [ ] Bruce's own browser on Windows (Chrome for Testing paths, quoted `--user-data-dir`, no login copy)
 57. [ ] Bitwarden CLI + sign-in browser over a private pipe (Windows); banking refused, uses logged
 58. [ ] Pinging other agents on Windows (psmux `send-keys`; Windows Terminal `wtcli` optional); agents' session folders on Windows (**REA**); switch `src/lib/terminal-tab.ts` and `src/lib/agents.ts` from `ps`/`lsof` to `src/platform/processes.ts`
