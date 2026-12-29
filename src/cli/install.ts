@@ -126,7 +126,6 @@ export async function install(ctx: Ctx, _args: string[]): Promise<number> {
   if (started === 0) o.doneAdd(o.okLine(`${ctx.title} is running`, 'in the background, and after a restart'))
   else if (started === 2) o.doneAdd(o.warnLine(`${ctx.title} is set up but not started`, `tell the person: Claude Code will run with permission prompts off, so it can work while they're away; WhatsApp links like WhatsApp Web (unofficial); it works while the PC is awake. After their yes: set ${ctx.acceptVar}=1 and run ${ctx.me} start`))
   else o.doneAdd(o.warnLine(`${ctx.title} did not start`, `${ctx.me} repair (log: ${join(ctx.state, 'bridge.log')})`))
-  if (started === 0) tokenNote(ctx)
   await appsScreen(ctx, o)
   const before = istateGet(ctx, 'installed')
   istateSet(ctx, { installed: ctx.version, installed_at: new Date().toISOString().replace(/\.\d+Z$/, 'Z') })
@@ -231,16 +230,6 @@ async function offerToken(ctx: Ctx, o: Out): Promise<void> {
   o.say('')
   if (await claudeFallback(ctx, true)) o.ok('a long-lived Claude sign-in, kept in Windows Credential Manager')
   else o.warn('no long-lived sign-in yet', `${ctx.me} claude-token any time`)
-}
-
-/** No long-lived sign-in yet: the person hears it on WhatsApp too, with the one command that fixes it, so a setup
- *  run from a chat (where only the chat saw the note) still reaches them before the sign-in ends. */
-export const TOKEN_NOTE = (cmd: string) => `Your Claude sign-in on this PC ends within days, and then I can't answer. To keep me answering: at your PC, open a terminal and run: ${cmd} claude-token (click Authorize in the browser page, then paste the code it shows).`
-function tokenNote(ctx: Ctx): void {
-  loadConf(ctx)
-  if (ctx.c.TOKEN_KEYCHAIN || ctx.standin) return
-  const r = kit(ctx, join(ctx.root, 'scripts', 'message.ts'), ['message', '--me', TOKEN_NOTE(ctx.me)], { capture: true, log: true })
-  log(ctx, `the long-lived sign-in note on WhatsApp: ${r.status === 0 ? 'sent' : 'not sent'}`)
 }
 
 async function appsScreen(ctx: Ctx, o: Out): Promise<void> {
