@@ -24,8 +24,10 @@ import { connectStamp } from '../src/lib/connect.ts'
 import { blockedParts } from '../src/lib/can-work.ts'
 import { realVault } from '../src/lib/vault.ts'
 import { labels, readConfig, writeFiles } from './kit-config.ts'
+import { pcWords } from '../src/lib/os-words.ts'
 
-const say = (s: string) => console.log(s)
+// written for the Mac: on Windows it says PC (src/lib/os-words.ts)
+const say = (s: string) => console.log(pcWords(s))
 
 function list(): void {
   const s = readSettings(STATE_DIR)
