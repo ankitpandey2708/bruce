@@ -18,7 +18,7 @@ import { denyEntries } from '../src/lib/apps.ts'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, userInfo } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, posix, win32 } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { type Feature, type KitSettings, isOn, readSettings, renderRules, writeSettings, SETTINGS_FILE } from '../src/lib/features.ts'
 import { CONFIG_FILE_PATH, isMain } from '../src/lib/paths.ts'
@@ -305,24 +305,27 @@ export const fillRules = (text: string, addonsDir: string, addonCheck: string): 
  * photos and files the bridge saved for it (media/, history-copy/media-* and fetched-m*) stay readable, because the
  * channel hands the session those paths to Read.
  */
-export function sessionSettings(c: KitConfig): string {
+export function sessionSettings(c: KitConfig, platform: NodeJS.Platform = process.platform, home = homedir()): string {
   const state = c.CLAUDE_WA_STATE
-  const p = state.startsWith(homedir() + '/') ? '~' + state.slice(homedir().length) : '/' + state // "//abs" = an absolute path in a rule
-  const tail = state.split('/').filter(Boolean).slice(-2).join('/') // e.g. .alfred/state
+  const win = platform === 'win32'
+  const abs = (f: string) => ruleAbs(f, platform)
+  const pj = (win ? win32 : posix).join
+  const p = rulePath(state, home, platform)
+  const tail = state.split(win ? /[\\/]/ : '/').filter(Boolean).slice(-2).join('/') // e.g. .alfred/state
   // The kit's own code and settings: the session must not change what runs it (or its own deny rules).
   // Its notebook (home/topics), the heads-up prompt (home/roundup-prompt.md), and what he likes (home/preferences.md,
   // home/guides/) stay editable. EA mode's rules (ea-prompt.md: never pay, send checks only) are the product's.
-  const kit = '/' + c.KIT_DIR
+  const kit = abs(c.KIT_DIR)
   const kitFiles = ['src/**', 'scripts/**', 'test/**', 'launchd/**', 'setup.sh', 'config.env', 'package.json', 'package-lock.json',
     'home/settings.json', 'home/mcp-whatsapp.json', 'home/session.conf', 'home/CLAUDE.md', 'home/CLAUDE.template.md',
     ...SIDE_RULES.flatMap(([, f]) => [`home/${f}`, `home/${f.replace(/\.md$/, '.template.md')}`]), 'bin/**', 'product.json']
   // The session's own folder outside the kit (the installed product): what is made for it stays out of its reach too.
-  const homeDir = c.HOME_DIR && c.HOME_DIR !== join(c.KIT_DIR, 'home') ? '/' + c.HOME_DIR : ''
+  const homeDir = c.HOME_DIR && c.HOME_DIR !== pj(c.KIT_DIR, 'home') ? abs(c.HOME_DIR) : ''
   const homeFiles = homeDir ? ['settings.json', 'mcp-whatsapp.json', 'session.conf', 'CLAUDE.md', 'CLAUDE.local.md', ...SIDE_RULES.map(([, f]) => f), 'signin.md', '.claude/**'].map(f => `Edit(${homeDir}/${f})`) : []
   // The installed product: every version, the link to the one in use, the settings, the helper, the launchd files.
-  const app = c.APP_DIR ? '/' + c.APP_DIR : ''
+  const app = c.APP_DIR ? abs(c.APP_DIR) : ''
   const appFiles = app ? ['versions/**', 'current/**', 'previous/**', 'config.env', 'bin/**', 'launchd/**', 'install-state.json', 'no-apple-tools/**', 'node/**'].map(f => `Edit(${app}/${f})`) : []
-  return JSON.stringify({
+  return withPowerShell(JSON.stringify({
     // The session is driven from WhatsApp, not claude.ai: no Remote Control at its start (his own setting may
     // turn it on for his other sessions; with a token it fails anyway).
     remoteControlAtStartup: false,
@@ -356,8 +359,9 @@ export function sessionSettings(c: KitConfig): string {
         ...appFiles,
         // his own Claude Code instructions and settings: what every one of his sessions reads
         'Edit(~/.claude/CLAUDE.md)', 'Edit(~/.claude/settings.json)', 'Edit(~/.claude/settings.local.json)',
-        `Edit(/${join(c.KIT_DIR, 'home', 'CLAUDE.local.md')})`,
+        `Edit(${abs(pj(c.KIT_DIR, 'home', 'CLAUDE.local.md'))})`,
         `Bash(*${tail}*)`,
+        ...(win ? [`Bash(*${tail.replace('/', '\\')}*)`] : []), // a Windows command may write the folder with \\
         `Bash(*${c.CLAUDE_WA_PORT}*)`,
         'Bash(*CLAUDE_CODE_OAUTH_TOKEN*)',
         'Bash(*whiskeysockets*)',
@@ -370,7 +374,28 @@ export function sessionSettings(c: KitConfig): string {
         ...REENTRY_DENY,
       ],
     },
-  }, null, 2) + '\n'
+  }, null, 2) + '\n', win)
+}
+
+/** An absolute path as a permission rule writes it: //Users/sam/x on macOS; on Windows Claude Code matches paths in POSIX
+ *  form, C:\\Users\\sam is /c/Users/sam, so //c/Users/sam (https://code.claude.com/docs/en/permissions). */
+export function ruleAbs(p: string, platform: NodeJS.Platform = process.platform): string {
+  return '/' + (platform === 'win32' ? p.replace(/\\/g, '/').replace(/^([A-Za-z]):/, (_, d: string) => '/' + d.toLowerCase()) : p)
+}
+
+/** A path for a rule: ~/… under home, absolute (ruleAbs) otherwise. */
+export function rulePath(p: string, home = homedir(), platform: NodeJS.Platform = process.platform): string {
+  const t = tilde(p, home, platform)
+  return t === p ? ruleAbs(p, platform) : t.replace(/\\/g, '/')
+}
+
+/** On Windows the session may run commands with Claude Code's PowerShell tool: each shell rule holds there too. */
+function withPowerShell(json: string, win: boolean): string {
+  if (!win) return json
+  const o = JSON.parse(json)
+  const deny: string[] = o.permissions.deny
+  o.permissions.deny = [...deny, ...deny.filter(r => r.startsWith('Bash(')).map(r => `PowerShell(${r.slice(5)}`)]
+  return JSON.stringify(o, null, 2) + '\n'
 }
 
 /** Vault's command, folders and socket, for the session's shell: it uses the `vault` tool instead. */

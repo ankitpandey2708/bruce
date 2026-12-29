@@ -67,7 +67,7 @@ Work happens on `main`. No design or plan documents: this file is the record of 
 
 ### Paths, files, permissions
 35. [x] `'/'` assumptions replaced with `src/platform/pathText.ts` (`trimSep`, `isInside`, `tilde`, `lastPart`: either separator and case-blind on Windows) in paths, product, kit-config, email, addons, claude-hooks, terminal-tab and the bridge's transcript check; the `:`-joined PATHs left are in macOS-only branches
-36. [ ] Claude Code permission-rule path form on Windows (**find out with REA**), then `scripts/kit-config.ts` deny rules + a test that a denied path is refused
+36. [x] Permission-rule paths on Windows: Claude Code matches in POSIX form (`C:\x` is `/c/x`; documented at code.claude.com/docs/en/permissions), so rules are `~/…` under home and `//c/…` otherwise (`ruleAbs`/`rulePath` in `scripts/kit-config.ts`); on Windows every `Bash(…)` deny rule is mirrored as `PowerShell(…)`, plus the state folder written with `\`. Checked for real with Claude Code 2.1.353 and prompts off: both forms refused the read, an undenied file was read. REA was not set up, so the docs and that run settled it
 37. [ ] State folder ACL with `icacls` at setup; `src/lib/reactpick.ts` must not treat Windows' `0o666` mode as a problem
 38. [ ] `current`/`previous` links as directory junctions on Windows
 
