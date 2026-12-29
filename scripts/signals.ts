@@ -8,7 +8,7 @@ import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, s
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { lastActivity, type ProcRow } from '../src/lib/idle.ts'
-import { processList as platformProcessList } from '../src/platform/processes.ts'
+import { powershell, processList as platformProcessList } from '../src/platform/processes.ts'
 import { type Health, parseSessionConf, type QueueState, queueState } from '../src/lib/watchdog.ts'
 import { HOME_DIR, KIT_DIR, PORT, SESSION_TRANSCRIPTS, STATE_DIR, TMUX_BIN, TMUX_NAME } from '../src/lib/paths.ts'
 import { isOn, readSettings, sessionTag } from '../src/lib/features.ts'
@@ -134,10 +134,18 @@ export async function bridgePost(path: string, body: unknown, timeoutMs = 20_000
 
 /** Can this Mac reach WhatsApp at all? macOS's own reachability answer, no traffic sent. null = unknown. */
 export function networkReachable(): boolean | null {
+  if (process.platform === 'win32') return parseWinReachable(powershell(WIN_REACHABLE))
   const out = run('/usr/sbin/scutil', ['-r', 'web.whatsapp.com'])
   if (out == null) return null
   if (/Not Reachable/i.test(out)) return false
   return /Reachable/i.test(out) ? true : null
+}
+
+/** Windows' answer to scutil -r, also without sending anything: a network is up, and there is a default route out. */
+export const WIN_REACHABLE = "[System.Net.NetworkInformation.NetworkInterface]::GetIsNetworkAvailable() -and [bool](Get-NetRoute -DestinationPrefix '0.0.0.0/0','::/0' -ErrorAction SilentlyContinue)"
+export function parseWinReachable(out: string | null): boolean | null {
+  const t = out?.trim()
+  return t === 'True' ? true : t === 'False' ? false : null
 }
 
 export function tmuxSession(): { startedAt: number; rootPid: number } | null {

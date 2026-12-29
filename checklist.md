@@ -50,7 +50,7 @@ Work happens on `main`. No design or plan documents: this file is the record of 
 22. [x] `notify.ts`: osascript / Windows toast (PowerShell app id; title and text via environment, never in the script); `notifyMac` uses it
 23. [x] `bins.ts`: `findProgram` (macOS: ~/.local/bin, Homebrew, PATH; Windows: ~/.local/bin, npm, scoop, winget, Node, PATH, as .exe/.cmd/.bat), npm `.cmd` wrappers followed to the `.exe` they start (node cannot start a `.cmd` without a shell), `joinPath` with the right separator; used by `findBin`, `CLAUDE_BIN` and the child PATH, `which` and `servicePath` in setup, codex
 24. [x] `device.ts`: `deviceWord()` ("Mac"/"PC"), `macosVersion()` (watchdog and problem report use it), `windowsBuild()`, `MIN_WINDOWS_BUILD` 19044 (checked by setup, task 42)
-25. [ ] `net`: replace `scutil -r` in `scripts/signals.ts` with a DNS lookup and TCP connect
+25. [x] Network check: `scutil -r` stays on macOS; on Windows a network is up and there is a default route (also sends nothing)
 
 ### Clean stop and restart (SIGTERM ends a process at once on Windows)
 26. [ ] Bridge self-restart: `bridge.stop()` then `process.exit(0)` instead of `process.kill(self, 'SIGTERM')` (`src/bridge.ts` ~8590)

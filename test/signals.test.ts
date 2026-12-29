@@ -24,3 +24,16 @@ test('claudeCommand skips the Windows wrappers (cmd from claude.cmd, PowerShell,
   ]
   assert.match(claudeCommand(rows, 1) ?? '', /claude-code\\cli\.js/)
 })
+
+test('Windows network reachability reads True/False, and anything else is unknown', async () => {
+  const { parseWinReachable } = await import('../scripts/signals.ts')
+  assert.equal(parseWinReachable('True\r\n'), true)
+  assert.equal(parseWinReachable('False'), false)
+  assert.equal(parseWinReachable(null), null)
+  assert.equal(parseWinReachable('Error'), null)
+})
+
+test('the network check answers on this computer', { timeout: 60_000 }, async () => {
+  const { networkReachable } = await import('../scripts/signals.ts')
+  assert.notEqual(networkReachable(), null)
+})
