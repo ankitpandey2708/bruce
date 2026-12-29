@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url'
 import { type Feature, type KitSettings, isOn, readSettings, renderRules, writeSettings, SETTINGS_FILE } from '../src/lib/features.ts'
 import { CONFIG_FILE_PATH, isMain } from '../src/lib/paths.ts'
 import { peopleJob, peopleLabel } from '../src/lib/people-job.ts'
+import { updateJob, updateMinute } from '../src/lib/update-job.ts'
 import { launchdPlist, serviceFileNames, serviceFiles, type ServiceJob } from '../src/platform/services.ts'
 import { findProgram, joinPath } from '../src/platform/bins.ts'
 import { addonsDirFor, loadAddons, rulesSection, syncSkills } from '../src/lib/addons.ts'
@@ -544,6 +545,11 @@ export function writeFiles(c: KitConfig): string[] {
   else for (const f of serviceFileNames(labels(c).browser)) rmSync(join(launchd, f), { force: true })
   // people notes, once a night: always written and loaded; the script does nothing while the part is off
   files.push(...job(peopleJob(c, serviceEnv(c))))
+  // the hourly update job (a Mac's comes from bin/cli for now)
+  if (process.platform === 'win32' && c.APP_DIR) {
+    const { CLAUDE_WA_SERVICE: _, ...env } = serviceEnv(c)
+    files.push(...job(updateJob({ label: `${c.LABEL_PREFIX || DEFAULT_LABEL_PREFIX}.update`, node: c.NODE_BIN, appDir: c.APP_DIR, env, minute: updateMinute(c.APP_DIR) })))
+  }
   mkdirSync(launchd, { recursive: true })
   for (const [p, text] of [...out, ...files]) writeFileSync(p, text)
   out.push(...files.map(([p]) => [p, ''] as [string, string]))

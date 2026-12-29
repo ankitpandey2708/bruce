@@ -88,6 +88,8 @@ export async function startServices(ctx: Ctx): Promise<0 | 1 | 2> {
   }
   if (!(await loadService(ctx, 'bridge')) || !(await loadService(ctx, 'session'))) return 1
   if (!(await loadService(ctx, 'people'))) log(ctx, 'the people notes job did not load') // nightly; does nothing while the part is off
+  // the hourly update job (Windows: written with the rest; a Mac's comes from bin/cli)
+  if (ctx.win && !(await loadService(ctx, 'update'))) log(ctx, 'the update job did not load')
   await browserService(ctx)
   for (let i = 0; i < 30 && !(await bridgeGet(ctx, '/ping')); i++) await sleep(1000)
   if (!(await bridgeGet(ctx, '/ping'))) return 1

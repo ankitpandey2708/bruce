@@ -38,6 +38,8 @@ export type ServiceJob = {
   throttle?: number
   /** run once a day at this local time (and soon after, when the computer was off or asleep then) */
   daily?: { hour: number; minute: number }
+  /** run every hour at this minute (and at sign-in when atLoad) */
+  hourly?: { minute: number }
   /** a background job: lower priority */
   background?: boolean
   /** lower disk priority (macOS) */
@@ -70,6 +72,7 @@ export function launchdPlist(j: ServiceJob): string {
     j.throttle != null ? `<key>ThrottleInterval</key><integer>${j.throttle}</integer>` : ''].join('')
   if (run) lines.push(`  ${run}`)
   if (j.daily) lines.push(`  <key>StartCalendarInterval</key><dict><key>Hour</key><integer>${j.daily.hour}</integer><key>Minute</key><integer>${j.daily.minute}</integer></dict>`)
+  if (j.hourly) lines.push(`  <key>StartCalendarInterval</key><dict><key>Minute</key><integer>${j.hourly.minute}</integer></dict>`)
   if (j.background) lines.push('  <key>ProcessType</key><string>Background</string>')
   if (j.lowIO) lines.push('  <key>LowPriorityIO</key><true/>')
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -90,9 +93,13 @@ const pad = (n: number) => String(n).padStart(2, '0')
 
 /** The Task Scheduler task for a job: it runs the supervisor on the job's file. */
 export function taskXml(j: ServiceJob, o: { node: string; kitDir: string; jobFile: string; user: string }): string {
+  const logon = `<LogonTrigger><Enabled>true</Enabled><UserId>${xml(o.user)}</UserId></LogonTrigger>`
   const trigger = j.daily
     ? `<CalendarTrigger><StartBoundary>2026-01-01T${pad(j.daily.hour)}:${pad(j.daily.minute)}:00</StartBoundary><Enabled>true</Enabled><ScheduleByDay><DaysInterval>1</DaysInterval></ScheduleByDay></CalendarTrigger>`
-    : `<LogonTrigger><Enabled>true</Enabled><UserId>${xml(o.user)}</UserId></LogonTrigger>`
+    // every hour from a start at that minute, for good (no Duration); and at sign-in too when it starts on load
+    : j.hourly
+      ? `${j.atLoad ? logon : ''}<TimeTrigger><Repetition><Interval>PT1H</Interval><StopAtDurationEnd>false</StopAtDurationEnd></Repetition><StartBoundary>2026-01-01T00:${pad(j.hourly.minute)}:00</StartBoundary><Enabled>true</Enabled></TimeTrigger>`
+      : logon
   const conhost = win32.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'conhost.exe') // Windows paths, wherever this is made
   const args = ['--headless', winArg(o.node), winArg(win32.join(o.kitDir, 'scripts', 'supervise.ts')), winArg(o.jobFile)].join(' ')
   return `<?xml version="1.0" encoding="UTF-16"?>
@@ -115,8 +122,7 @@ export function taskXml(j: ServiceJob, o: { node: string; kitDir: string; jobFil
     <WakeToRun>false</WakeToRun>
     <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
     <Priority>${j.background ? 7 : 5}</Priority>
-    <RestartOnFailure><Interval>PT1M</Interval><Count>999</Count></RestartOnFailure>
-  </Settings>
+${j.keepAlive ? '    <RestartOnFailure><Interval>PT1M</Interval><Count>999</Count></RestartOnFailure>\n' : ''}  </Settings>
   <Actions Context="Author"><Exec><Command>${xml(conhost)}</Command><Arguments>${xml(args)}</Arguments><WorkingDirectory>${xml(o.kitDir)}</WorkingDirectory></Exec></Actions>
 </Task>
 `

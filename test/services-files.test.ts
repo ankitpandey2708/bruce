@@ -74,3 +74,14 @@ test('the bridge job says how to ask it to stop: its own API with its token (lau
   assert.deepEqual({ ...s, tokenFile: s.tokenFile.replace(/\\/g, '/') }, { url: 'http://127.0.0.1:4517/stop', tokenFile: '/Users/sam/.bruce/state/token' })
   assert.doesNotMatch(launchdPlist(j), /stop/)
 })
+
+test('an hourly job: launchd at that minute; Task Scheduler every hour from that minute and at sign-in, never restarted on failure', () => {
+  const j = { label: 'local.x.update', program: ['node', 'cli.ts', 'update', '--auto'], atLoad: true, hourly: { minute: 7 } }
+  const p = launchdPlist(j)
+  assert.match(p, /<key>StartCalendarInterval<\/key><dict><key>Minute<\/key><integer>7<\/integer><\/dict>/)
+  assert.match(p, /<key>RunAtLoad<\/key><true\/>/)
+  const x = taskXml(j, { node: 'C:\\n\\node.exe', kitDir: 'C:\\k', jobFile: 'C:\\k\\j.json', user: 'PC\\me' })
+  assert.match(x, /<LogonTrigger>.*<\/LogonTrigger><TimeTrigger><Repetition><Interval>PT1H<\/Interval>.*<StartBoundary>2026-01-01T00:07:00<\/StartBoundary>/)
+  assert.ok(!x.includes('RestartOnFailure'), 'a job that runs once is not restarted when it fails')
+  assert.ok(taskXml({ ...j, hourly: undefined, keepAlive: true }, { node: 'n', kitDir: 'k', jobFile: 'j', user: 'u' }).includes('RestartOnFailure'))
+})

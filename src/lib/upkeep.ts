@@ -21,6 +21,7 @@ import { homedir, userInfo } from 'node:os'
 import { join } from 'node:path'
 import { paneBusy, processBusy } from './idle.ts'
 import { processListAsync } from '../platform/processes.ts'
+import { kickstart } from '../platform/services.ts'
 import { LiveCount } from './live-count.ts'
 import { PRODUCT } from './product.ts'
 
@@ -287,7 +288,7 @@ const sh = (cmd: string, args: string[], o: { env?: NodeJS.ProcessEnv; timeout: 
  * update job does: only what differs from the defaults is passed (so the timer it writes is byte for byte the one an
  * update writes).
  */
-export function realUpkeep(c: { APP_DIR: string; LABEL_PREFIX?: string; CLAUDE_WA_PORT?: string; CLAUDE_WA_TMUX_NAME?: string }, o: { launchctl?: string; home?: string } = {}): UpkeepCtl {
+export function realUpkeep(c: { APP_DIR: string; LABEL_PREFIX?: string; CLAUDE_WA_PORT?: string; CLAUDE_WA_TMUX_NAME?: string }, o: { home?: string } = {}): UpkeepCtl {
   const up = PRODUCT.name.toUpperCase().replace(/-/g, '_')
   const app = c.APP_DIR
   const label = `${c.LABEL_PREFIX || `local.${PRODUCT.name}`}.update`
@@ -296,11 +297,16 @@ export function realUpkeep(c: { APP_DIR: string; LABEL_PREFIX?: string; CLAUDE_W
   if (c.LABEL_PREFIX && c.LABEL_PREFIX !== `local.${PRODUCT.name}`) env[`${up}_LABEL_PREFIX`] = c.LABEL_PREFIX
   if (c.CLAUDE_WA_PORT && Number(c.CLAUDE_WA_PORT) !== PRODUCT.port) env[`${up}_PORT`] = c.CLAUDE_WA_PORT
   if (c.CLAUDE_WA_TMUX_NAME && c.CLAUDE_WA_TMUX_NAME !== PRODUCT.name) env[`${up}_TMUX`] = c.CLAUDE_WA_TMUX_NAME
-  const cli = join(app, 'current', 'bin', 'cli')
-  const domain = `gui/${userInfo().uid}`
-  const kick = async () => (await sh(o.launchctl ?? '/bin/launchctl', ['kickstart', `${domain}/${label}`], { timeout: 10_000 })).code === 0
+  // the installed command: bin/cli (zsh) on a Mac until zsh goes, bin/cli.ts with this node on Windows
+  const win = process.platform === 'win32'
+  const cli = join(app, 'current', 'bin', win ? 'cli.ts' : 'cli')
+  const cmd = (args: string[], timeout: number) => win
+    ? sh(process.execPath, [cli, ...args], { env: { ...process.env, ...env, HOME: undefined, PATH: process.env.PATH }, timeout })
+    : sh('/bin/zsh', [cli, ...args], { env, timeout })
+  // the update job, started in the scheduler (launchd's kickstart, or the Windows task's own start)
+  const kick = () => kickstart(label)
   const ctl: UpkeepCtl = {
-    check: async () => parseCheck((await sh('/bin/zsh', [cli, 'update', '--check'], { env, timeout: 90_000 })).out),
+    check: async () => parseCheck((await cmd(['update', '--check'], 90_000)).out),
     start: async () => {
       if (await kick()) return true
       await ctl.timer() // the job was not loaded: load it (which also runs it once), then make sure it runs
@@ -322,7 +328,7 @@ export function realUpkeep(c: { APP_DIR: string; LABEL_PREFIX?: string; CLAUDE_W
     },
     timer: async () => {
       if (!existsSync(cli)) return 'failed'
-      const r = await sh('/bin/zsh', [cli, 'update-timer'], { env, timeout: 60_000 })
+      const r = await cmd(['update-timer'], 60_000)
       const word = r.out.trim().split('\n').at(-1)?.trim() ?? ''
       return ['current', 'reloaded', 'busy'].includes(word) ? word : 'failed'
     },

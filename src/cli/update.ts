@@ -331,3 +331,21 @@ export async function rollback(ctx: Ctx, o: Out): Promise<number> {
   o.say(`Went back: ${now} -> ${prev}. ${now} will be skipped by updates.`)
   return 0
 }
+
+/**
+ * `<name> update-timer`: the hourly update job, written again by this version and reloaded when the scheduler still has
+ * another. An update is run by the version before it, which can't reload the job it runs in: the new bridge runs this
+ * two minutes after it starts (src/lib/upkeep.ts). Never while an update runs (reloading its job would end it): busy.
+ * Says one word: current | reloaded | busy | failed.
+ */
+export async function updateTimer(ctx: Ctx, o: Out): Promise<number> {
+  loadConf(ctx)
+  if (!existsSync(join(ctx.app, 'current'))) { o.say('failed'); return 1 }
+  const f = join(ctx.c.LAUNCHD_DIR || join(ctx.app, 'launchd'), `${label(ctx, 'update')}.${ctx.win ? 'xml' : 'plist'}`)
+  const before = readf(f)
+  if (kit(ctx, cur(ctx, 'scripts', 'kit-config.ts'), ['files'], { capture: true, log: true }).status !== 0) { o.say('failed'); return 1 }
+  if (before != null && before === readf(f) && await isLoaded(label(ctx, 'update'))) { o.say('current'); return 0 }
+  if (updateRunning(ctx)) { o.say('busy'); return 75 }
+  if (await loadService(ctx, 'update')) { log(ctx, 'update timer: every hour, and at sign-in'); o.say('reloaded'); return 0 }
+  o.say('failed'); return 1
+}
