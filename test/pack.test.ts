@@ -53,8 +53,7 @@ test('a built release installs with the one-line installer, and a tampered one i
     assert.match(r.stdout, new RegExp(`unpacked bruce ${V.replace(/\./g, '\\.')}`))
     const v = join(home, 'versions', V)
     assert.ok(existsSync(join(v, 'bin', 'cli.ts')) && existsSync(join(v, '.release-sha256')))
-    // built: no comments left in the code, and no tests in the release
-    assert.ok(!readFileSync(join(v, 'src', 'lib', 'product.ts'), 'utf8').includes('// '), 'comments were left in')
+    // the program only: no tests or repo files in the release
     assert.ok(!existsSync(join(v, 'test')) && !existsSync(join(v, 'checklist.md')))
     tamper = true
     const home2 = join(dir, 'app2')

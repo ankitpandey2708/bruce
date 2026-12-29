@@ -1,12 +1,11 @@
-// Builds a release from this checkout into dist/: the program built and minified (no comments, no tests, no history),
-// the files installs and updates read, and the two one-line installers.
+// Builds a release from this checkout into dist/: the program as it is in the repo (no tests, no repo files), the
+// files installs and updates read, and the two one-line installers.
 //
 //   node scripts/pack.ts            -> dist/<name>-<v>.tgz, its .sha256, latest.json, install.sh, install.ps1
 //
-// The code repo is private; the release goes to a public releases repo (scripts/release.ts), so a release holds only
-// what runs. Every .ts file is turned into minified JavaScript under its own name: Node runs it the same way, and no
-// path in the code changes (paths name files like scripts/run-session.ts). The release is checked before it is kept:
-// all its code loads (scripts/start-check.ts) and its own command answers.
+// The code is public, so it ships as written (Node runs the .ts files itself, and a problem report's place in the code
+// matches the repo). The release is checked before it is kept: all its code loads (scripts/start-check.ts) and its own
+// command answers.
 //
 // latest.json is what the updater reads (bin/cli latest_release, src/cli/update.ts): version, file, integrity (sha512).
 
@@ -15,7 +14,6 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { join, dirname } from 'node:path'
 import { spawnSync, execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { transformSync } from 'esbuild'
 import { PRODUCT, releasesUrl } from '../src/lib/product.ts'
 import { removeLink, setLink } from '../src/platform/links.ts'
 
@@ -28,11 +26,6 @@ export function shipped(file: string): boolean {
   return !/^(test\/|\.github\/|installer\/|checklist\.md$|\.gitattributes$|\.gitignore$|tsconfig\.json$|README|CLAUDE\.md$|docs\/)/.test(file)
 }
 
-/** One file of the program, built: TypeScript to minified JavaScript (the first line kept when it is a #! line). */
-export function build(source: string, file: string): string {
-  const out = transformSync(source, { loader: 'ts', format: 'esm', target: 'node24', minify: true, legalComments: 'none', sourcefile: file }).code
-  return out
-}
 
 /** The installers, with this product's name and where its releases are. */
 export function renderInstaller(template: string, o: { name: string; title: string; releases: string }): string {
@@ -52,12 +45,10 @@ function main(): void {
   // a test build of work in progress (PACK_DIRTY) takes the new files too; a release has none (checked above)
   const listed = execFileSync('git', ['ls-files', '-z', ...(process.env.PACK_DIRTY ? ['--cached', '--others', '--exclude-standard'] : [])], { cwd: ROOT, encoding: 'utf8' })
   const files = [...new Set(listed.split('\0').filter(Boolean))].filter(shipped).filter(f => existsSync(join(ROOT, f)))
-  let built = 0
   for (const f of files) {
     const dest = join(stage, f)
     mkdirSync(dirname(dest), { recursive: true })
-    if (f.endsWith('.ts')) { writeFileSync(dest, build(readFileSync(join(ROOT, f), 'utf8'), f)); built++ }
-    else cpSync(join(ROOT, f), dest)
+    cpSync(join(ROOT, f), dest)
   }
   if (v !== pkg.version) writeFileSync(join(stage, 'package.json'), JSON.stringify({ ...pkg, version: v }, null, 2) + '\n')
   // the check: all of it loads, and its command answers (with this checkout's packages linked in for the check only;
@@ -82,7 +73,7 @@ function main(): void {
     if (existsSync(p)) writeFileSync(join(dist, out), renderInstaller(readFileSync(p, 'utf8'), { name, title: PRODUCT.title, releases }))
   }
   rmSync(stage, { recursive: true, force: true })
-  console.log(`${file}: ${built} files built, ${files.length - built} copied; ${sc.stdout.trim()}; ${(bytes.length / 1024).toFixed(0)} KB`)
+  console.log(`${file}: ${files.length} files; ${sc.stdout.trim().split('\n').at(-1)}; ${(bytes.length / 1024).toFixed(0)} KB`)
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main()

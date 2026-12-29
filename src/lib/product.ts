@@ -21,11 +21,10 @@ export type Product = { name: string; title: string; repo?: string; npm: string;
 const ROOT = trimSep(fileURLToPath(new URL('../..', import.meta.url)))
 
 /**
- * No product.json: these. Releases come from a public repo that holds only built releases (scripts/pack.ts,
- * scripts/release.ts); the code repo itself stays private. Its layout is the one the updater reads:
- * latest/download/latest.json, download/v<version>/<file>.
+ * No product.json: these. Releases are the public code repo's own GitHub releases (scripts/pack.ts,
+ * scripts/release.ts), laid out the way the updater reads them: latest/download/latest.json, download/v<version>/<file>.
  */
-const RELEASES_REPO = 'https://github.com/ankitpandey2708/bruce-releases'
+const RELEASES_REPO = 'https://github.com/ankitpandey2708/bruce'
 const DEFAULT_PRODUCT = {
   name: 'bruce', npm: 'getbruce',
   releases: `${RELEASES_REPO}/releases`,

@@ -1,4 +1,4 @@
-// Publishes this checkout as a release, to the public releases repo (product.ts: the code repo stays private).
+// Publishes this checkout as a release: the public repo's own GitHub releases (product.ts releasesUrl).
 //
 //   node scripts/release.ts           -> checks, builds (scripts/pack.ts), publishes v<version> with its files
 //   node scripts/release.ts --dry-run -> checks and builds only
