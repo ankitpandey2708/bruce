@@ -86,7 +86,7 @@ Work happens on `main`. No design or plan documents: this file is the record of 
 48. [x] CI green on both systems (run 52522277457, 29 Dec 2026): macOS with the zsh-vs-TS characterization tests and the e2e test on tmux, Windows with psmux
 
 ## Part 2: install and updates
-49. [ ] One-line PowerShell installer (`irm … | iex`): Node 24, Claude Code, psmux, the package
+49. [ ] One-line PowerShell installer (`irm … | iex`): Node 24, Claude Code, psmux, the package; then delete `bin/bruce` (the old npm launcher, and package.json "bin")
 50. [ ] Our own release location (the original owner's site is gone) and release files for Windows
 51. [ ] `update`, `rollback`, `update-timer` in TypeScript; updater's `offline | newest V | newer V | skipped V` contract kept
 52. [ ] Hourly update job (`<prefix>.update`, written by zsh `bin/cli`) and `src/lib/upkeep.ts` still use launchctl: move to `src/platform/services.ts`
