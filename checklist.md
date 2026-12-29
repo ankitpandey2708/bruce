@@ -3,7 +3,7 @@
 Goal: one codebase that runs Bruce natively on **macOS and Windows** with the same features (no WSL, no Windows fork).
 Work happens on `main`. No design or plan documents: this file is the record of what is done and what is left.
 
-`[x]` done · `[~]` partly done · `[ ]` to do
+`[x]` done · `[~]` partly done · `[ ]` to do. Tasks are numbered through the whole file (ask about one by its number); a new task gets the next free number at the end of its section's list, and numbers are never reused.
 
 ## Decisions (settled)
 
@@ -20,87 +20,87 @@ Work happens on `main`. No design or plan documents: this file is the record of 
 
 ## Feasibility checks (done 29 Dec 2026)
 
-- [x] psmux runs every tmux command Bruce uses, including exact-name targets (`=NAME:`), `display -p '#{session_created} #{pane_pid}'` and `send-keys`
-- [x] psmux `new-session ... -- program args` runs a program directly, arguments intact; `#{pane_pid}` is that program
-- [x] Full loop on Windows: fake WhatsApp → bridge → `channel.ts` → Claude Code inside psmux → `reply` → back to the phone
-- [x] Claude Code's start-up prompts ("Trust this folder", "Loading development channels") are answered with `send-keys`, as the keeper does
-- [x] The start-up warning `server:whatsapp · no MCP server configured` is harmless (messages are delivered)
-- [x] A Task Scheduler task running `conhost.exe --headless node …` shows no window
-- [x] `@napi-rs/keyring` saves, reads and deletes in Windows Credential Manager
-- [x] WhatsApp Windows app 2.2649: debugging port works, internal modules present, `CONNECTED`, local database holds 853 messages back to April 2026 (text is encrypted on disk; the app's own code loads it)
-- [x] whisper.cpp has official Windows builds; ffmpeg is on winget
-- [x] Vault is Apple-silicon-only (macOS 26+): cannot come to Windows
+1. [x] psmux runs every tmux command Bruce uses, including exact-name targets (`=NAME:`), `display -p '#{session_created} #{pane_pid}'` and `send-keys`
+2. [x] psmux `new-session ... -- program args` runs a program directly, arguments intact; `#{pane_pid}` is that program
+3. [x] Full loop on Windows: fake WhatsApp → bridge → `channel.ts` → Claude Code inside psmux → `reply` → back to the phone
+4. [x] Claude Code's start-up prompts ("Trust this folder", "Loading development channels") are answered with `send-keys`, as the keeper does
+5. [x] The start-up warning `server:whatsapp · no MCP server configured` is harmless (messages are delivered)
+6. [x] A Task Scheduler task running `conhost.exe --headless node …` shows no window
+7. [x] `@napi-rs/keyring` saves, reads and deletes in Windows Credential Manager
+8. [x] WhatsApp Windows app 2.2649: debugging port works, internal modules present, `CONNECTED`, local database holds 853 messages back to April 2026 (text is encrypted on disk; the app's own code loads it)
+9. [x] whisper.cpp has official Windows builds; ffmpeg is on winget
+10. [x] Vault is Apple-silicon-only (macOS 26+): cannot come to Windows
 
 ## Part 1: the core runs on Windows
 
 ### Test foundation
-- [x] `npm test` (Node's own test runner, `test/**/*.test.ts`)
-- [x] `test/loads.test.ts`: every module loads on this system
-- [x] GitHub Actions (`.github/workflows/test.yml`): Windows on every push, macOS on `main` and by hand, 10-min limit per job; first run green on both (29 Dec 2026)
-- [ ] Add psmux (Windows) and tmux (macOS) to the test runs once a test needs them
-- [ ] Characterization tests of the zsh `bin/cli` (run on the macOS machine) before each command moves to TypeScript
-- [ ] End-to-end test: fake WhatsApp → bridge → channel → keeper → a fake Claude (an MCP client, no account needed) in tmux/psmux → reply
+11. [x] `npm test` (Node's own test runner, `test/**/*.test.ts`)
+12. [x] `test/loads.test.ts`: every module loads on this system
+13. [x] GitHub Actions (`.github/workflows/test.yml`): Windows on every push, macOS on `main` and by hand, 10-min limit per job; first run green on both (29 Dec 2026)
+14. [ ] Add psmux (Windows) and tmux (macOS) to the test runs once a test needs them
+15. [ ] Characterization tests of the zsh `bin/cli` (run on the macOS machine) before each command moves to TypeScript
+16. [ ] End-to-end test: fake WhatsApp → bridge → channel → keeper → a fake Claude (an MCP client, no account needed) in tmux/psmux → reply
 
 ### Shared OS layer (`src/platform/`)
-- [~] `processes.ts`: process table, one process's command line, who listens on a port, `isAlive`, async table — **done and tested on Windows**; callers switched: `scripts/signals.ts`, `scripts/idle-check.ts`, `scripts/browser.ts`, `src/lib/upkeep.ts`, `src/channel.ts`. Still on `ps`/`lsof`: `src/lib/terminal-tab.ts`, `src/lib/agents.ts` (both belong to agent pings, part 3)
-- [x] `claudeCommand` (scripts/signals.ts) skips Windows wrappers (`cmd.exe` from `claude.cmd`, PowerShell, conhost)
-- [x] `services.ts`: one job description (`ServiceJob`) written as a launchd file (macOS) or a Task Scheduler task + job file (Windows); `ensureLoaded` / `ensureUnloaded` / `stop` (pause) / `kickstart` / `isLoaded` on both. Mac files byte-for-byte as before (fixtures in `test/fixtures/launchd/`). Tested for real with Task Scheduler on Windows (no admin needed) and on the macOS CI machine
-- [x] `scripts/supervise.ts`: Windows keep-alive like launchd (always / on failure / once, throttle, output to the job log, its own lines to `services.log`)
-- [x] Callers switched: `src/bridge.ts` (people job, browser job), `scripts/browser.ts` (pause/resume/start), `scripts/features.ts` (restart after a switch); `src/lib/launchd.ts` removed
-- [ ] Supervisor asks the job to stop cleanly before ending it (today: ends the process tree at once), together with the bridge's `POST /stop`
-- [ ] Hourly update job (`<prefix>.update`, written by zsh `bin/cli`) and `src/lib/upkeep.ts` still use launchctl: moves with updates (part 2)
-- [ ] `secrets.ts`: `@napi-rs/keyring` (dependency already added); replace `security find-generic-password` in `src/lib/reactpick.ts`, `scripts/run-session.sh`, `scripts/watchdog.ts`; check it reads existing Mac `TOKEN_KEYCHAIN` items
-- [ ] `keepAwake.ts`: `caffeinate` / `SetThreadExecutionState` child (`src/lib/mac.ts` KeepAwake, `src/bridge.ts` EA mode)
-- [ ] `presence.ts`: idle time, screen locked, boot time (`src/lib/mac.ts` `atMac`, `bootTime`)
-- [ ] `notify.ts`: `osascript` / Windows toast (`src/lib/mac.ts` `notifyMac`)
-- [ ] `bins.ts`: find node/claude/tmux/whisper/ffmpeg (`src/lib/paths.ts` `findBin`, `src/lib/reactpick.ts` CLAUDE_BIN, `scripts/kit-config.ts` `which`/`detect`); `.exe`/`.cmd`, `path.delimiter`
-- [ ] `device.ts`: "Mac"/"PC" wording, OS version, minimum version (`sw_vers` uses)
-- [ ] `net`: replace `scutil -r` in `scripts/signals.ts` with a DNS lookup and TCP connect
+17. [~] `processes.ts`: process table, one process's command line, who listens on a port, `isAlive`, async table — **done and tested on Windows**; callers switched: `scripts/signals.ts`, `scripts/idle-check.ts`, `scripts/browser.ts`, `src/lib/upkeep.ts`, `src/channel.ts`. Still on `ps`/`lsof`: `src/lib/terminal-tab.ts`, `src/lib/agents.ts` (both belong to agent pings, part 3)
+18. [x] `claudeCommand` (scripts/signals.ts) skips Windows wrappers (`cmd.exe` from `claude.cmd`, PowerShell, conhost)
+19. [x] `services.ts`: one job description (`ServiceJob`) written as a launchd file (macOS) or a Task Scheduler task + job file (Windows); `ensureLoaded` / `ensureUnloaded` / `stop` (pause) / `kickstart` / `isLoaded` on both. Mac files byte-for-byte as before (fixtures in `test/fixtures/launchd/`). Tested for real with Task Scheduler on Windows (no admin needed) and on the macOS CI machine
+20. [x] `scripts/supervise.ts`: Windows keep-alive like launchd (always / on failure / once, throttle, output to the job log, its own lines to `services.log`)
+21. [x] Callers switched: `src/bridge.ts` (people job, browser job), `scripts/browser.ts` (pause/resume/start), `scripts/features.ts` (restart after a switch); `src/lib/launchd.ts` removed
+22. [ ] Supervisor asks the job to stop cleanly before ending it (today: ends the process tree at once), together with the bridge's `POST /stop`
+23. [ ] Hourly update job (`<prefix>.update`, written by zsh `bin/cli`) and `src/lib/upkeep.ts` still use launchctl: moves with updates (part 2)
+24. [ ] `secrets.ts`: `@napi-rs/keyring` (dependency already added); replace `security find-generic-password` in `src/lib/reactpick.ts`, `scripts/run-session.sh`, `scripts/watchdog.ts`; check it reads existing Mac `TOKEN_KEYCHAIN` items
+25. [ ] `keepAwake.ts`: `caffeinate` / `SetThreadExecutionState` child (`src/lib/mac.ts` KeepAwake, `src/bridge.ts` EA mode)
+26. [ ] `presence.ts`: idle time, screen locked, boot time (`src/lib/mac.ts` `atMac`, `bootTime`)
+27. [ ] `notify.ts`: `osascript` / Windows toast (`src/lib/mac.ts` `notifyMac`)
+28. [ ] `bins.ts`: find node/claude/tmux/whisper/ffmpeg (`src/lib/paths.ts` `findBin`, `src/lib/reactpick.ts` CLAUDE_BIN, `scripts/kit-config.ts` `which`/`detect`); `.exe`/`.cmd`, `path.delimiter`
+29. [ ] `device.ts`: "Mac"/"PC" wording, OS version, minimum version (`sw_vers` uses)
+30. [ ] `net`: replace `scutil -r` in `scripts/signals.ts` with a DNS lookup and TCP connect
 
 ### Clean stop and restart (SIGTERM ends a process at once on Windows)
-- [ ] Bridge self-restart: `bridge.stop()` then `process.exit(0)` instead of `process.kill(self, 'SIGTERM')` (`src/bridge.ts` ~8590)
-- [ ] Bridge `POST /stop` on its loopback API (token-protected) for the supervisor and `cli stop`
-- [ ] Bruce's Chrome: DevTools `Browser.close` before any kill (`scripts/browser.ts`, `src/lib/browser-control.ts`)
+31. [ ] Bridge self-restart: `bridge.stop()` then `process.exit(0)` instead of `process.kill(self, 'SIGTERM')` (`src/bridge.ts` ~8590)
+32. [ ] Bridge `POST /stop` on its loopback API (token-protected) for the supervisor and `cli stop`
+33. [ ] Bruce's Chrome: DevTools `Browser.close` before any kill (`scripts/browser.ts`, `src/lib/browser-control.ts`)
 
 ### Session
-- [ ] `scripts/run-session.ts` replaces `run-session.sh` (clean env built in TS, token from file or keyring, ccd, apps scan, `signin.md`; Xcode shims Mac-only)
-- [ ] `scripts/session-keeper.ts` replaces `session-keeper.sh` (same loop, prompts, log lines; starts the session with `new-session ... -- NODE scripts/run-session.ts`)
-- [ ] Terminal hook: `node scripts/terminal-hook.ts` directly on Windows (`src/lib/claude-hooks.ts`)
+34. [ ] `scripts/run-session.ts` replaces `run-session.sh` (clean env built in TS, token from file or keyring, ccd, apps scan, `signin.md`; Xcode shims Mac-only)
+35. [ ] `scripts/session-keeper.ts` replaces `session-keeper.sh` (same loop, prompts, log lines; starts the session with `new-session ... -- NODE scripts/run-session.ts`)
+36. [ ] Terminal hook: `node scripts/terminal-hook.ts` directly on Windows (`src/lib/claude-hooks.ts`)
 
 ### Paths, files, permissions
-- [ ] Replace `'/'` assumptions (`.replace(/\/$/, '')`, `startsWith(home + '/')`, `split('/')`, `':'`-joined PATH) in `src/lib/paths.ts`, `src/lib/product.ts`, `scripts/kit-config.ts`, `src/lib/email.ts`, `src/lib/addons.ts`, `src/lib/claude-hooks.ts`
-- [ ] Claude Code permission-rule path form on Windows (**find out with REA**), then `scripts/kit-config.ts` deny rules + a test that a denied path is refused
-- [ ] State folder ACL with `icacls` at setup; `src/lib/reactpick.ts` must not treat Windows' `0o666` mode as a problem
-- [ ] `current`/`previous` links as directory junctions on Windows
+37. [ ] Replace `'/'` assumptions (`.replace(/\/$/, '')`, `startsWith(home + '/')`, `split('/')`, `':'`-joined PATH) in `src/lib/paths.ts`, `src/lib/product.ts`, `scripts/kit-config.ts`, `src/lib/email.ts`, `src/lib/addons.ts`, `src/lib/claude-hooks.ts`
+38. [ ] Claude Code permission-rule path form on Windows (**find out with REA**), then `scripts/kit-config.ts` deny rules + a test that a denied path is refused
+39. [ ] State folder ACL with `icacls` at setup; `src/lib/reactpick.ts` must not treat Windows' `0o666` mode as a problem
+40. [ ] `current`/`previous` links as directory junctions on Windows
 
 ### Command line (`bin/cli.ts`, `src/cli/`)
-- [ ] `bin/cli.ts` dispatcher: moved commands run in TS; on Mac others go to zsh `bin/cli`; on Windows "not on Windows yet"
-- [ ] `bin/bruce` (sh) and `bin/bruce.cmd` launchers
-- [ ] Commands: `install` (core screens), `status`, `start`, `stop`, `restart`, `logs`, `link`, `settings`, `on`/`off`, `message`, `chats`, `claude-token`, `claude-check`, `version`, `help`, `uninstall`
-- [ ] Windows setup offers `claude setup-token` (interactive sign-ins expire in days) and stores it with keyring
-- [ ] "Mac"/"PC" wording in core messages and `home/CLAUDE.template.md` (`<!-- os: mac -->` / `<!-- os: windows -->` markers)
+41. [ ] `bin/cli.ts` dispatcher: moved commands run in TS; on Mac others go to zsh `bin/cli`; on Windows "not on Windows yet"
+42. [ ] `bin/bruce` (sh) and `bin/bruce.cmd` launchers
+43. [ ] Commands: `install` (core screens), `status`, `start`, `stop`, `restart`, `logs`, `link`, `settings`, `on`/`off`, `message`, `chats`, `claude-token`, `claude-check`, `version`, `help`, `uninstall`
+44. [ ] Windows setup offers `claude setup-token` (interactive sign-ins expire in days) and stores it with keyring
+45. [ ] "Mac"/"PC" wording in core messages and `home/CLAUDE.template.md` (`<!-- os: mac -->` / `<!-- os: windows -->` markers)
 
 ### Part 1 is done when
-- [ ] On a Windows 11 PC with Node 24, Claude Code and psmux: `install` links WhatsApp, saves a token and registers the tasks
-- [ ] After signing out and in, Bruce answers, reacts and puts up send checks
-- [ ] Killing the bridge or the session brings it back by itself
-- [ ] `status`/`stop`/`start`/`restart`/`logs`/`link`/`settings`/`uninstall` work; `uninstall` leaves nothing behind
-- [ ] macOS CI green, including characterization tests
+46. [ ] On a Windows 11 PC with Node 24, Claude Code and psmux: `install` links WhatsApp, saves a token and registers the tasks
+47. [ ] After signing out and in, Bruce answers, reacts and puts up send checks
+48. [ ] Killing the bridge or the session brings it back by itself
+49. [ ] `status`/`stop`/`start`/`restart`/`logs`/`link`/`settings`/`uninstall` work; `uninstall` leaves nothing behind
+50. [ ] macOS CI green, including characterization tests
 
 ## Part 2: install and updates
-- [ ] One-line PowerShell installer (`irm … | iex`): Node 24, Claude Code, psmux, the package
-- [ ] Our own release location (the original owner's site is gone) and release files for Windows
-- [ ] `update`, `rollback`, `update-timer` in TypeScript; updater's `offline | newest V | newer V | skipped V` contract kept
-- [ ] Hourly update task on Windows
+51. [ ] One-line PowerShell installer (`irm … | iex`): Node 24, Claude Code, psmux, the package
+52. [ ] Our own release location (the original owner's site is gone) and release files for Windows
+53. [ ] `update`, `rollback`, `update-timer` in TypeScript; updater's `offline | newest V | newer V | skipped V` contract kept
+54. [ ] Hourly update task on Windows
 
 ## Part 3: remaining features
-- [ ] Reading old chats on Windows through the WhatsApp app's debugging port (setup step writes the registry value; find the app's functions that load older messages and search with **REA**; media downloads)
-- [ ] Bruce's own browser on Windows (Chrome for Testing paths, quoted `--user-data-dir`, no login copy)
-- [ ] Bitwarden CLI + sign-in browser over a private pipe (Windows); banking refused, uses logged
-- [ ] Pinging other agents on Windows (psmux `send-keys`; Windows Terminal `wtcli` optional); agents' session folders on Windows (**REA**)
-- [ ] Voice transcription on Windows (whisper.cpp Windows build + ffmpeg from winget; model download)
-- [ ] Remaining commands: `history`, `browser`, `vault`, `voice-setup`, `files`, `awake`, `open-whatsapp`; then delete zsh `bin/cli`
-- [ ] Remaining Mac-only odds and ends (Full Disk Access screens stay Mac-only; `lfg` keep-awake tool is Mac-only)
+55. [ ] Reading old chats on Windows through the WhatsApp app's debugging port (setup step writes the registry value; find the app's functions that load older messages and search with **REA**; media downloads)
+56. [ ] Bruce's own browser on Windows (Chrome for Testing paths, quoted `--user-data-dir`, no login copy)
+57. [ ] Bitwarden CLI + sign-in browser over a private pipe (Windows); banking refused, uses logged
+58. [ ] Pinging other agents on Windows (psmux `send-keys`; Windows Terminal `wtcli` optional); agents' session folders on Windows (**REA**)
+59. [ ] Voice transcription on Windows (whisper.cpp Windows build + ffmpeg from winget; model download)
+60. [ ] Remaining commands: `history`, `browser`, `vault`, `voice-setup`, `files`, `awake`, `open-whatsapp`; then delete zsh `bin/cli`
+61. [ ] Remaining Mac-only odds and ends (Full Disk Access screens stay Mac-only; `lfg` keep-awake tool is Mac-only)
 
 ## Notes for the next session
 - The WhatsApp app's debugging port is **on** on this PC (registry value under `HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments`, name `WhatsApp.Root.exe`, port 9250). Remove it with `Remove-ItemProperty` as admin if no longer wanted.
