@@ -472,24 +472,10 @@ update_minute() {
   print -r -- $m
 }
 
-update_plist() {
-  local p=$APP/launchd/$LABEL_PREFIX.update.plist m=$(update_minute)
-  mkdir -p $APP/launchd
-  cat > $p <<EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- $TITLE: looks for a new release at login and every hour; tests it before switching; switches only while it is free; goes back by itself if it fails. -->
-<plist version="1.0"><dict>
-  <key>Label</key><string>$LABEL_PREFIX.update</string>
-  <key>ProgramArguments</key><array><string>/bin/zsh</string><string>$APP/current/bin/cli</string><string>update</string><string>--auto</string></array>
-  <key>EnvironmentVariables</key><dict><key>HOME</key><string>$HOME</string><key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>$( [[ -n ${(P)HOMEVAR} ]] && print -r -- "<key>$HOMEVAR</key><string>$APP</string>" )$( [[ -n ${(P)PREFIX_VAR} ]] && print -r -- "<key>$PREFIX_VAR</key><string>$LABEL_PREFIX</string>" )$( [[ -n ${(P)PORT_VAR} ]] && print -r -- "<key>$PORT_VAR</key><string>$PORT</string>" )$( [[ -n ${(P)TMUXNAME_VAR} ]] && print -r -- "<key>$TMUXNAME_VAR</key><string>$TMUXNAME</string>" )$( [[ -n ${(P)SANDBOX_VAR} ]] && print -r -- "<key>$SANDBOX_VAR</key><string>${(P)SANDBOX_VAR}</string><key>$STANDIN_VAR</key><string>1</string>" )$( [[ -n $RELEASES ]] && print -r -- "<key>$REL_VAR</key><string>$RELEASES</string>" )</dict>
-  <key>RunAtLoad</key><true/>
-  <key>StartCalendarInterval</key><dict><key>Minute</key><integer>$m</integer></dict>
-  <key>StandardOutPath</key><string>$APP/logs/update.log</string><key>StandardErrorPath</key><string>$APP/logs/update.log</string>
-  <key>ProcessType</key><string>Background</string>
-</dict></plist>
-EOF
-  print -r -- $p
+update_plist() {  # the hourly update job: scripts/kit-config.ts files writes it (src/lib/update-job.ts), on both systems
+  update_minute >/dev/null
+  CLAUDE_WA_CONFIG=$CONF $NODE $APP/current/scripts/kit-config.ts files >>$LOG 2>&1
+  print -r -- $APP/launchd/$LABEL_PREFIX.update.plist
 }
 
 load_service() {  # load_service LABEL  (from $APP/launchd, the made files)

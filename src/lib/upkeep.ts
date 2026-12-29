@@ -297,12 +297,10 @@ export function realUpkeep(c: { APP_DIR: string; LABEL_PREFIX?: string; CLAUDE_W
   if (c.LABEL_PREFIX && c.LABEL_PREFIX !== `local.${PRODUCT.name}`) env[`${up}_LABEL_PREFIX`] = c.LABEL_PREFIX
   if (c.CLAUDE_WA_PORT && Number(c.CLAUDE_WA_PORT) !== PRODUCT.port) env[`${up}_PORT`] = c.CLAUDE_WA_PORT
   if (c.CLAUDE_WA_TMUX_NAME && c.CLAUDE_WA_TMUX_NAME !== PRODUCT.name) env[`${up}_TMUX`] = c.CLAUDE_WA_TMUX_NAME
-  // the installed command: bin/cli (zsh) on a Mac until zsh goes, bin/cli.ts with this node on Windows
+  // the installed command, bin/cli.ts with this node (both systems)
   const win = process.platform === 'win32'
-  const cli = join(app, 'current', 'bin', win ? 'cli.ts' : 'cli')
-  const cmd = (args: string[], timeout: number) => win
-    ? sh(process.execPath, [cli, ...args], { env: { ...process.env, ...env, HOME: undefined, PATH: process.env.PATH }, timeout })
-    : sh('/bin/zsh', [cli, ...args], { env, timeout })
+  const cli = join(app, 'current', 'bin', 'cli.ts')
+  const cmd = (args: string[], timeout: number) => sh(process.execPath, [cli, ...args], { env: win ? { ...process.env, ...env, HOME: undefined, PATH: process.env.PATH } : env, timeout })
   // the update job, started in the scheduler (launchd's kickstart, or the Windows task's own start)
   const kick = () => kickstart(label)
   const ctl: UpkeepCtl = {

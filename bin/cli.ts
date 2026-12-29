@@ -8,7 +8,7 @@ import { CliExit, ensureLogs, makeCtx, out, sandboxProblem, type Ctx } from '../
 import * as cmd from '../src/cli/commands.ts'
 
 /** Every command bin/cli knows: the ones not moved yet go there (macOS). */
-const ZSH_ONLY = ['update', 'update-timer', 'rollback', 'history', 'awake', 'open-whatsapp', 'files', 'session-question', 'session-answer',
+const ZSH_ONLY = ['history', 'awake', 'open-whatsapp', 'files', 'session-question', 'session-answer',
   'apps', 'browser', 'vault', 'voice-setup', 'get-node', 'check-name']
 
 async function install(ctx: Ctx, args: string[]): Promise<number> {
@@ -26,7 +26,8 @@ export async function run(argv: string[], ctx: Ctx = makeCtx()): Promise<number>
   if (problem) { process.stderr.write(problem + '\n'); return 90 }
   if (ctx.standin) ctx.env.CLAUDE_WA_STANDIN = '1' // a stand-in WhatsApp for every process this starts
   try { if (lstatSync(join(ctx.app, 'current')).isSymbolicLink()) ensureLogs(ctx) } catch {}
-  const [c = 'status', ...args] = argv
+  const [c = 'status', ...rest] = argv
+  let args = rest
   switch (c) {
     case 'status': return cmd.status(ctx)
     case 'install': case 'repair': return install(ctx, args)
@@ -45,12 +46,12 @@ export async function run(argv: string[], ctx: Ctx = makeCtx()): Promise<number>
     case 'version': case '--version': case '-v': out(ctx).say(`${ctx.title} ${ctx.version}`); return 0
     case 'help': case '--help': case '-h': cmd.help(ctx); return 0
   }
-  // updates in TypeScript (src/cli/update.ts); a Mac keeps bin/cli's own until zsh goes (checklist task 60)
-  if (ctx.win && c === 'update') return (await import('../src/cli/update.ts')).update(ctx, out(ctx), args)
-  if (ctx.win && c === 'rollback') return (await import('../src/cli/update.ts')).rollback(ctx, out(ctx))
+  // updates in TypeScript (src/cli/update.ts), on both systems; `update --to V` (bin/cli's) is <NAME>_UPDATE_TO
+  if (c === 'update') { if (args[0] === '--to' && args[1]) { ctx.env[`${ctx.up}_UPDATE_TO`] = args[1]; args = args.slice(2) } return (await import('../src/cli/update.ts')).update(ctx, out(ctx), args) }
+  if (c === 'rollback') return (await import('../src/cli/update.ts')).rollback(ctx, out(ctx))
   if (ctx.win && c === 'history') { const { loadConf } = await import('../src/cli/ctx.ts'); loadConf(ctx); return (await import('../src/cli/history-win.ts')).historySetup(ctx, out(ctx)) }
   if (ctx.win && c === 'voice-setup') { const { loadConf } = await import('../src/cli/ctx.ts'); loadConf(ctx); return (await import('../src/cli/voice-win.ts')).voiceSetupWin(ctx, out(ctx)) }
-  if (ctx.win && c === 'update-timer') return (await import('../src/cli/update.ts')).updateTimer(ctx, out(ctx))
+  if (c === 'update-timer') return (await import('../src/cli/update.ts')).updateTimer(ctx, out(ctx))
   // the same on both systems (src/cli/more.ts)
   if (['session-question', 'session-answer', 'apps', 'browser', 'vault'].includes(c)) return (await import('../src/cli/more.ts')).scripted(ctx, out(ctx), c, args)
   if (c === 'awake') return (await import('../src/cli/more.ts')).awake(ctx, out(ctx), args)

@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { jobFor, serviceEnv } from '../scripts/kit-config.ts'
+import { jobFor, serviceEnv, updateJobFor } from '../scripts/kit-config.ts'
 import { peopleJob } from '../src/lib/people-job.ts'
 import { launchdPlist, serviceFiles, taskXml, type ServiceJob } from '../src/platform/services.ts'
 import { CONF, neutral } from './services-fixture.ts'
@@ -84,4 +84,17 @@ test('an hourly job: launchd at that minute; Task Scheduler every hour from that
   assert.match(x, /<LogonTrigger>.*<\/LogonTrigger><TimeTrigger><Repetition><Interval>PT1H<\/Interval>.*<StartBoundary>2026-01-01T00:07:00<\/StartBoundary>/)
   assert.ok(!x.includes('RestartOnFailure'), 'a job that runs once is not restarted when it fails')
   assert.ok(taskXml({ ...j, hourly: undefined, keepAlive: true }, { node: 'n', kitDir: 'k', jobFile: 'j', user: 'u' }).includes('RestartOnFailure'))
+})
+
+test('the hourly update job (both systems): cli.ts update --auto, for this install\'s own folder and labels', () => {
+  const j = updateJobFor({ ...CONF, APP_DIR: '/tmp/sandbox/.bruce', LABEL_PREFIX: 'test.bruce' }, { BRUCE_RELEASES: 'dir:/tmp/rel', BRUCE_SANDBOX: '/tmp/sandbox' })
+  assert.equal(j.label, 'test.bruce.update')
+  assert.deepEqual(j.program.slice(2).map(s => s.replace(/\\/g, '/')), ['update', '--auto'])
+  assert.match(j.program[1]!.replace(/\\/g, '/'), /\/tmp\/sandbox\/\.bruce\/current\/bin\/cli\.ts$/)
+  assert.equal(j.env?.BRUCE_HOME, '/tmp/sandbox/.bruce', 'never the usual ~/.bruce')
+  assert.equal(j.env?.BRUCE_LABEL_PREFIX, 'test.bruce')
+  assert.equal(j.env?.BRUCE_RELEASES, 'dir:/tmp/rel')
+  assert.equal(j.env?.BRUCE_SANDBOX, '/tmp/sandbox')
+  assert.equal(j.env?.CLAUDE_WA_SERVICE, undefined, 'not a service that restarts itself')
+  assert.ok(j.atLoad && j.hourly)
 })

@@ -225,6 +225,17 @@ export function servicePath(c: KitConfig): string {
 }
 
 /** What the bridge, the keeper and the scripts read from their environment. */
+/** The hourly update job for this install: `cli.ts update --auto`, with this install's folder, labels and release source. */
+export function updateJobFor(c: KitConfig, env0: NodeJS.ProcessEnv = process.env): ServiceJob {
+  const { CLAUDE_WA_SERVICE: _, ...env } = serviceEnv(c)
+  // the command reads its folder, labels and release source from <NAME>_*: this install's, never the usual one's
+  const up = PRODUCT.name.toUpperCase().replace(/-/g, '_')
+  env[`${up}_HOME`] = c.APP_DIR
+  if (c.LABEL_PREFIX) env[`${up}_LABEL_PREFIX`] = c.LABEL_PREFIX
+  for (const k of ['RELEASES', 'SANDBOX', 'STANDIN', 'PORT', 'TMUX']) { const v = env0[`${up}_${k}`]; if (v) env[`${up}_${k}`] = v }
+  return updateJob({ label: `${c.LABEL_PREFIX || DEFAULT_LABEL_PREFIX}.update`, node: c.NODE_BIN, appDir: c.APP_DIR, env, minute: updateMinute(c.APP_DIR) })
+}
+
 export function serviceEnv(c: KitConfig): Record<string, string> {
   // HOME and USER are set on purpose: Claude Code finds his normal login in the keychain under his user name.
   const env: Record<string, string> = {
@@ -546,11 +557,8 @@ export function writeFiles(c: KitConfig): string[] {
   else for (const f of serviceFileNames(labels(c).browser)) rmSync(join(launchd, f), { force: true })
   // people notes, once a night: always written and loaded; the script does nothing while the part is off
   files.push(...job(peopleJob(c, serviceEnv(c))))
-  // the hourly update job (a Mac's comes from bin/cli for now)
-  if (process.platform === 'win32' && c.APP_DIR) {
-    const { CLAUDE_WA_SERVICE: _, ...env } = serviceEnv(c)
-    files.push(...job(updateJob({ label: `${c.LABEL_PREFIX || DEFAULT_LABEL_PREFIX}.update`, node: c.NODE_BIN, appDir: c.APP_DIR, env, minute: updateMinute(c.APP_DIR) })))
-  }
+  // the hourly update job, on both systems
+  if (c.APP_DIR) files.push(...job(updateJobFor(c)))
   mkdirSync(launchd, { recursive: true })
   for (const [p, text] of [...out, ...files]) writeFileSync(p, text)
   out.push(...files.map(([p]) => [p, ''] as [string, string]))
