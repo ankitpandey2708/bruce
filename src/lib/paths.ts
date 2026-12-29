@@ -6,16 +6,26 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { findProgram } from '../platform/bins.ts'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PRODUCT } from './product.ts'
-import { trimSep } from '../platform/pathText.ts'
+import { lastPart, trimSep } from '../platform/pathText.ts'
 
 /** The kit's folder (where it was unzipped). fileURLToPath: a space in the path stays a space. */
 export const KIT_DIR = trimSep(fileURLToPath(new URL('../..', import.meta.url)))
 
-/** config.env: in the kit's folder (the installed product links each version's config.env to one shared file). */
-export const CONFIG_FILE_PATH = process.env.CLAUDE_WA_CONFIG || join(KIT_DIR, 'config.env')
+/**
+ * config.env: in the kit's folder (on macOS the installed product links each version's config.env to one shared file).
+ * A version with none of its own, under APP_DIR/versions/, reads APP_DIR/config.env: Windows has no file links without
+ * admin rights, so there the shared file is found by place instead.
+ */
+export function configFile(kit: string, env: NodeJS.ProcessEnv = process.env): string {
+  if (env.CLAUDE_WA_CONFIG) return env.CLAUDE_WA_CONFIG
+  const own = join(kit, 'config.env')
+  const shared = join(kit, '..', '..', 'config.env')
+  return !existsSync(own) && lastPart(dirname(kit)) === 'versions' && existsSync(shared) ? resolve(shared) : own
+}
+export const CONFIG_FILE_PATH = configFile(KIT_DIR)
 
 /** config.env, as setup wrote it (so `node scripts/…` from his own shell sees the same folder and port as the services). */
 function fromConfig(): Record<string, string> {
