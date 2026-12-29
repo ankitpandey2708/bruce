@@ -79,7 +79,7 @@ function setupRun(extra: Record<string, string>) {
 test('setup on too old a Mac says so first and installs nothing', { skip: !MAC && 'macOS only' }, () => {
   const r = setupRun({ BRUCE_MACOS: '12.7.6' })
   assert.equal(r.code, 1)
-  assert.match(r.out, /This Mac has macOS 12\.7\.6\. Bruce needs macOS 13\.5 or newer\./)
+  assert.match(r.out, /This Mac has macOS 12\.7\.6\. bruce needs macOS 13\.5 or newer\./)
   assert.doesNotMatch(r.out, /Welcome|Checking your Mac/)
 })
 
@@ -88,6 +88,6 @@ test('setup by someone who is not an administrator, on a Mac without tmux: one c
   assert.equal(r.code, 1, r.out)
   assert.match(r.out, /Setting it up on this Mac\./)
   assert.match(r.out, /ok: macOS \d+/)
-  assert.match(r.out, /isn't an administrator, and Bruce needs one tool \(tmux\)/)
+  assert.match(r.out, /isn't an administrator, and bruce needs one tool \(tmux\)/)
   assert.equal(JSON.parse(r.rep.trim().split('\n').at(-1)!).code, 'ADMIN', 'the step, and nothing of the person\'s')
 })

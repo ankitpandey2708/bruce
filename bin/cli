@@ -11,7 +11,7 @@ ROOT=$(cd "$(dirname "$f")/.." && pwd -P) || exit 1
 NAME=$(sed -n 's/^  "name": "\([a-z0-9-]*\)".*/\1/p' "$ROOT/package.json" "$ROOT/runtime/package.json" 2>/dev/null | head -n 1)
 [ -n "$NAME" ] || NAME=bruce
 UP=$(printf '%s' "$NAME" | tr 'a-z-' 'A-Z_')
-TITLE=$(printf '%s' "$NAME" | awk '{ print toupper(substr($0, 1, 1)) substr($0, 2) }')
+TITLE=$NAME   # the product's title is its name unless it says otherwise (src/lib/product.ts)
 case $ROOT in */versions/*) APP=${ROOT%/versions/*} ;; *) eval "APP=\${${UP}_HOME:-\$HOME/.$NAME}" ;; esac
 
 major() { "$1" -p 'Number(process.versions.node.split(".")[0])' 2>/dev/null || echo 0; }
