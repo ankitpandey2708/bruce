@@ -22,7 +22,8 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { type Feature, type KitSettings, isOn, readSettings, renderRules, writeSettings, SETTINGS_FILE } from '../src/lib/features.ts'
 import { CONFIG_FILE_PATH, isMain } from '../src/lib/paths.ts'
-import { peopleLabel, peoplePlist } from '../src/lib/people-job.ts'
+import { peopleJob, peopleLabel } from '../src/lib/people-job.ts'
+import { launchdPlist, serviceFileNames, serviceFiles, type ServiceJob } from '../src/platform/services.ts'
 import { addonsDirFor, loadAddons, rulesSection, syncSkills } from '../src/lib/addons.ts'
 import { addCodeRules, addHooks, guard, hasCodeRules, hasHooks, removeCodeRules, removeHooks } from '../src/lib/claude-hooks.ts'
 import { installSkill, removeSkill, renderSkill, skillNames, skillPath } from '../src/lib/claude-skill.ts'
@@ -240,54 +241,36 @@ export function serviceEnv(c: KitConfig): Record<string, string> {
   return env
 }
 
-const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-
-export function plist(component: 'bridge' | 'session' | 'history' | 'browser', c: KitConfig): string {
-  const l = labels(c)[component]
-  const log = (name: string) => `  <key>StandardOutPath</key><string>${xml(join(c.CLAUDE_WA_STATE, name))}</string>\n  <key>StandardErrorPath</key><string>${xml(join(c.CLAUDE_WA_STATE, name))}</string>`
-  const env = Object.entries(serviceEnv(c)).map(([k, v]) => `<key>${k}</key><string>${xml(v)}</string>`).join('')
-  const args = (a: string[]) => `<array>${a.map(x => `<string>${xml(x)}</string>`).join('')}</array>`
-  const head = `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n`
+/** A background job of Bruce's, described once for both systems (src/platform/services.ts writes it for each). */
+export function jobFor(component: 'bridge' | 'session' | 'history' | 'browser', c: KitConfig, platform: NodeJS.Platform = process.platform): ServiceJob {
+  const label = labels(c)[component]
+  const log = (name: string) => join(c.CLAUDE_WA_STATE, name)
   if (component === 'history') {
     // Its own launchd agent on purpose: macOS holds the process launchd started to account, and a Full
     // Disk Access switch (or an Allow) belongs to this one small program. No arguments: its paths are compiled in.
-    return `${head}<!-- The history helper: the only program that opens WhatsApp Desktop's data (src/native/wa-history-copy.c). -->
-<plist version="1.0"><dict>
-  <key>Label</key><string>${l}</string>
-  <key>ProgramArguments</key>${args([c.HELPER_BIN || join(c.KIT_DIR, 'bin', 'wa-history-copy')])}
-  <key>StandardErrorPath</key><string>${xml(join(c.CLAUDE_WA_STATE, 'history-helper.log'))}</string>
-  <key>RunAtLoad</key><true/><key>KeepAlive</key><true/><key>ThrottleInterval</key><integer>60</integer>
-  <key>ProcessType</key><string>Background</string>
-</dict></plist>
-`
+    return { label, note: "The history helper: the only program that opens WhatsApp Desktop's data (src/native/wa-history-copy.c).",
+      program: [c.HELPER_BIN || join(c.KIT_DIR, 'bin', 'wa-history-copy')], errLog: log('history-helper.log'),
+      atLoad: true, keepAlive: true, throttle: 60, background: true }
   }
   if (component === 'browser') {
     // Bruce's own browser (scripts/browser.ts run): Chrome for Testing, hidden, DevTools on 127.0.0.1:BROWSER_PORT only.
     // Restarted when it stops by itself; left stopped when it ends cleanly (no Chrome for Testing yet: the bridge or setup
     // gets it, then starts it). Not Background: the session browses with it while he waits.
-    const benv = Object.entries(serviceEnv(c)).filter(([k]) => k !== 'CLAUDE_WA_SERVICE').map(([k, v]) => `<key>${k}</key><string>${xml(v)}</string>`).join('')
-    return `${head}<!-- Bruce's own browser: hidden Chrome for Testing with its own profile; his logins copied only on his yes. -->
-<plist version="1.0"><dict>
-  <key>Label</key><string>${l}</string>
-  <key>ProgramArguments</key>${args([c.NODE_BIN, 'scripts/browser.ts', 'run'])}
-  <key>WorkingDirectory</key><string>${xml(c.KIT_DIR)}</string>
-  <key>EnvironmentVariables</key><dict>${benv}</dict>
-${log(BROWSER_FILES.chromeLog)}
-  <key>RunAtLoad</key><true/><key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict><key>ThrottleInterval</key><integer>10</integer>
-</dict></plist>
-`
+    const env = serviceEnv(c)
+    delete env.CLAUDE_WA_SERVICE
+    return { label, note: "Bruce's own browser: hidden Chrome for Testing with its own profile; his logins copied only on his yes.",
+      program: [c.NODE_BIN, 'scripts/browser.ts', 'run'], cwd: c.KIT_DIR, env, log: log(BROWSER_FILES.chromeLog),
+      atLoad: true, keepAlive: 'on-failure', throttle: 10 }
   }
-  const program = component === 'bridge' ? [c.NODE_BIN, 'src/bridge.ts'] : ['/bin/zsh', 'scripts/session-keeper.sh']
-  return `${head}<plist version="1.0"><dict>
-  <key>Label</key><string>${l}</string>
-  <key>ProgramArguments</key>${args(program)}
-  <key>WorkingDirectory</key><string>${xml(c.KIT_DIR)}</string>
-  <key>EnvironmentVariables</key><dict>${env}</dict>
-${log(component === 'bridge' ? 'bridge.log' : 'session.log')}
-  <key>RunAtLoad</key><true/><key>KeepAlive</key><true/><key>ThrottleInterval</key><integer>${component === 'bridge' ? 10 : 30}</integer>
-</dict></plist>
-`
+  // the session keeper: zsh on macOS until it moves to TypeScript, which Windows runs (there is no zsh there)
+  const program = component === 'bridge' ? [c.NODE_BIN, 'src/bridge.ts']
+    : platform === 'win32' ? [c.NODE_BIN, 'scripts/session-keeper.ts'] : ['/bin/zsh', 'scripts/session-keeper.sh']
+  return { label, program, cwd: c.KIT_DIR, env: serviceEnv(c), log: log(component === 'bridge' ? 'bridge.log' : 'session.log'),
+    atLoad: true, keepAlive: true, throttle: component === 'bridge' ? 10 : 30 }
 }
+
+/** The launchd file of a job (macOS). */
+export const plist = (component: 'bridge' | 'session' | 'history' | 'browser', c: KitConfig): string => launchdPlist(jobFor(component, c))
 
 /**
  * Rules files the session reads only when needed, each made from home/<name>.template.md while its part is on.
@@ -516,15 +499,19 @@ export function writeFiles(c: KitConfig): string[] {
       if (!existsSync(join(home, f))) writeFileSync(join(home, f), readFileSync(join(shipped, f), 'utf8'))
     }
   }
-  for (const k of ['bridge', 'session', 'history'] as const) out.push([join(launchd, `${labels(c)[k]}.plist`), plist(k, c)])
-  // Bruce's own browser: its launchd file while it is in use, none while it is off (the bridge stops it then)
-  const browserFile = join(launchd, `${labels(c).browser}.plist`)
-  if (browserOn(c, s)) out.push([browserFile, plist('browser', c)])
-  else rmSync(browserFile, { force: true })
+  // The background jobs: launchd files on macOS, Task Scheduler tasks on Windows (src/platform/services.ts)
+  const job = (j: ServiceJob) => serviceFiles(j, { node: c.NODE_BIN, kitDir: c.KIT_DIR, dir: launchd })
+  const files: [string, string | Buffer][] = []
+  // the history helper reads WhatsApp Desktop's files on macOS; Windows reads old chats another way
+  for (const k of process.platform === 'win32' ? ['bridge', 'session'] as const : ['bridge', 'session', 'history'] as const) files.push(...job(jobFor(k, c)))
+  // Bruce's own browser: its job while it is in use, none while it is off (the bridge stops it then)
+  if (browserOn(c, s)) files.push(...job(jobFor('browser', c)))
+  else for (const f of serviceFileNames(labels(c).browser)) rmSync(join(launchd, f), { force: true })
   // people notes, once a night: always written and loaded; the script does nothing while the part is off
-  out.push([join(launchd, `${peopleLabel(c)}.plist`), peoplePlist(c, serviceEnv(c))])
+  files.push(...job(peopleJob(c, serviceEnv(c))))
   mkdirSync(launchd, { recursive: true })
-  for (const [p, text] of out) writeFileSync(p, text)
+  for (const [p, text] of [...out, ...files]) writeFileSync(p, text)
+  out.push(...files.map(([p]) => [p, ''] as [string, string]))
   return [...out.map(([p]) => p), ...claudeHooks(c, s), ...codeRules(c), ...claudeSkill(c, s)]
 }
 

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The history helper: the only program that opens WhatsApp Desktop's data (src/native/wa-history-copy.c). -->
+<plist version="1.0"><dict>
+  <key>Label</key><string>local.bruce.history</string>
+  <key>ProgramArguments</key><array><string>/Users/sam/.bruce/bin/wa-history-copy</string></array>
+  <key>StandardErrorPath</key><string>/Users/sam/.bruce/state/history-helper.log</string>
+  <key>RunAtLoad</key><true/><key>KeepAlive</key><true/><key>ThrottleInterval</key><integer>60</integer>
+  <key>ProcessType</key><string>Background</string>
+</dict></plist>

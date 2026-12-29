@@ -21,15 +21,15 @@
 // Every Chrome this starts has --use-mock-keychain (no keychain prompt from Chrome itself); the only keychain read is
 // the import's one `security find-generic-password` for "Chrome Safe Storage", after the person's yes.
 
-import { execFile, execFileSync, spawn } from 'node:child_process'
-import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync, copyFileSync } from 'node:fs'
-import { homedir, userInfo } from 'node:os'
+import { execFile, spawn } from 'node:child_process'
+import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { BROWSER_FILES, LOGIN_MINUTES, type AskNote, type LoginsNote, answering, browsersPath, chromeArgs, chromeCookiesPath, chromeMajor, chromeProfiles, connect, pickProfile,
   findChrome, imported, logAction, readChromeCookies, readNote, removeBanking, setCookies, siteCount, summary, watch, writeNote } from '../src/lib/agent-chrome.ts'
 import { CONFIG_FILE_PATH, KIT_DIR, STANDIN, STATE_DIR, isMain } from '../src/lib/paths.ts'
 import { listenerPids, processList } from '../src/platform/processes.ts'
+import { ensureLoaded, isLoaded, kickstart, stop } from '../src/platform/services.ts'
 import { readSettings, ruleOn } from '../src/lib/features.ts'
 import { PRODUCT } from '../src/lib/product.ts'
 
@@ -99,15 +99,11 @@ async function stopPids(pids: number[], graceMs = 20_000): Promise<void> {
 
 // ---------------------------------------------------------------------------------------------------- launchd
 
-const domain = () => `gui/${userInfo().uid}`
-const launchctl = (args: string[]) => new Promise<boolean>(r => execFile('/bin/launchctl', args, { timeout: 15_000 }, e => r(!e)))
-const loaded = (s: S) => launchctl(['print', `${domain()}/${s.label}`])
-const agentPlist = (s: S) => join(homedir(), 'Library', 'LaunchAgents', `${s.label}.plist`)
+const loaded = (s: S) => isLoaded(s.label)
 
 /** Stop the hidden browser for a moment (a sign-in window, a wipe); true = it was launchd's, so start it again after. */
 async function pauseHidden(s: S): Promise<boolean> {
-  const was = await loaded(s)
-  if (was) await launchctl(['bootout', `${domain()}/${s.label}`])
+  const was = await stop(s.label)
   const end = Date.now() + 30_000
   while (chromePids(s.profile, 'hidden').length && Date.now() < end) await sleep(250)
   await stopPids(chromePids(s.profile, 'hidden')) // one launchd did not stop (or no launchd: a kit run by hand)
@@ -115,11 +111,8 @@ async function pauseHidden(s: S): Promise<boolean> {
 }
 
 async function resumeHidden(s: S): Promise<void> {
-  const dst = agentPlist(s), src = join(s.launchdDir, `${s.label}.plist`)
   // only while the browser is still in use: switched off, or removed, in the meantime = it stays stopped
-  if (!existsSync(src)) return
-  try { mkdirSync(join(homedir(), 'Library', 'LaunchAgents'), { recursive: true }); copyFileSync(src, dst) } catch {}
-  for (let i = 0; i < 3 && !(await loaded(s)); i++) { if (await launchctl(['bootstrap', domain(), dst])) break; await sleep(1000) }
+  for (let i = 0; i < 3; i++) { const r = await ensureLoaded(s.label, s.launchdDir); if (r !== 'failed') return; await sleep(1000) }
 }
 
 // ---------------------------------------------------------------------------------------------------- commands
@@ -320,7 +313,7 @@ async function prepare(s: S): Promise<number> {
   if (!chromePath() && (await install()) !== 0) return out({ ok: false, error: 'no-browser' }, 5)
   if (chromePids(s.profile, 'login').length) return out({ ok: true, signingIn: true }, 0)
   if (!(await loaded(s))) await resumeHidden(s)
-  else if (!(await answering(s.port))) await launchctl(['kickstart', `${domain()}/${s.label}`])
+  else if (!(await answering(s.port))) await kickstart(s.label)
   const end = Date.now() + 60_000
   while (!(await answering(s.port)) && Date.now() < end) await sleep(500)
   const up = await answering(s.port)

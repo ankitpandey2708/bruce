@@ -8617,7 +8617,7 @@ async function ensurePeopleJob(): Promise<void> {
   try {
     const { readConfig } = await import('../scripts/kit-config.ts')
     const { peopleLabel } = await import('./lib/people-job.ts')
-    const { ensureLoaded } = await import('./lib/launchd.ts')
+    const { ensureLoaded } = await import('./platform/services.ts')
     const c = readConfig()
     if (!c.LAUNCHD_DIR) return
     const r = await ensureLoaded(peopleLabel(c), c.LAUNCHD_DIR)
@@ -8634,7 +8634,7 @@ async function ensurePeopleJob(): Promise<void> {
 async function ensureBrowser(s: KitSettings): Promise<void> {
   try {
     const { readConfig, labels, browserOn } = await import('../scripts/kit-config.ts')
-    const { ensureLoaded, ensureUnloaded, kickstart } = await import('./lib/launchd.ts')
+    const { ensureLoaded, ensureUnloaded, kickstart } = await import('./platform/services.ts')
     const c = readConfig()
     const label = labels(c).browser
     if (!browserOn(c, s)) { const r = await ensureUnloaded(label); if (r !== 'already') log('browser_job', { result: r }); return }
@@ -8649,7 +8649,7 @@ async function ensureBrowser(s: KitSettings): Promise<void> {
     let ran = ''
     try { ran = JSON.parse(readFileSync(join(STATE_DIR, 'browser-run.json'), 'utf8')).version ?? '' } catch {}
     const { CODE_VERSION } = await import('./lib/features.ts')
-    if (ran && ran !== CODE_VERSION) log('browser_job', { result: await kickstart(label) ? 'restarted on this version' : 'restart failed' })
+    if (ran && ran !== CODE_VERSION) log('browser_job', { result: await kickstart(label, { kill: true }) ? 'restarted on this version' : 'restart failed' })
   } catch (e) { log('browser_job', { result: 'failed', error: String((e as Error).message).slice(0, 200) }) }
 }
 

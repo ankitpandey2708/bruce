@@ -44,8 +44,11 @@ Work happens on `main`. No design or plan documents: this file is the record of 
 ### Shared OS layer (`src/platform/`)
 - [~] `processes.ts`: process table, one process's command line, who listens on a port, `isAlive`, async table — **done and tested on Windows**; callers switched: `scripts/signals.ts`, `scripts/idle-check.ts`, `scripts/browser.ts`, `src/lib/upkeep.ts`, `src/channel.ts`. Still on `ps`/`lsof`: `src/lib/terminal-tab.ts`, `src/lib/agents.ts` (both belong to agent pings, part 3)
 - [x] `claudeCommand` (scripts/signals.ts) skips Windows wrappers (`cmd.exe` from `claude.cmd`, PowerShell, conhost)
-- [ ] `services.ts`: launchd (move `src/lib/launchd.ts` + `plist()` from `scripts/kit-config.ts`) / Task Scheduler XML via `schtasks`; task names from `LABEL_PREFIX`
-- [ ] `scripts/supervise.ts`: keep-alive with launchd's throttle, logs, graceful stop then kill
+- [x] `services.ts`: one job description (`ServiceJob`) written as a launchd file (macOS) or a Task Scheduler task + job file (Windows); `ensureLoaded` / `ensureUnloaded` / `stop` (pause) / `kickstart` / `isLoaded` on both. Mac files byte-for-byte as before (fixtures in `test/fixtures/launchd/`). Tested for real with Task Scheduler on Windows (no admin needed) and on the macOS CI machine
+- [x] `scripts/supervise.ts`: Windows keep-alive like launchd (always / on failure / once, throttle, output to the job log, its own lines to `services.log`)
+- [x] Callers switched: `src/bridge.ts` (people job, browser job), `scripts/browser.ts` (pause/resume/start), `scripts/features.ts` (restart after a switch); `src/lib/launchd.ts` removed
+- [ ] Supervisor asks the job to stop cleanly before ending it (today: ends the process tree at once), together with the bridge's `POST /stop`
+- [ ] Hourly update job (`<prefix>.update`, written by zsh `bin/cli`) and `src/lib/upkeep.ts` still use launchctl: moves with updates (part 2)
 - [ ] `secrets.ts`: `@napi-rs/keyring` (dependency already added); replace `security find-generic-password` in `src/lib/reactpick.ts`, `scripts/run-session.sh`, `scripts/watchdog.ts`; check it reads existing Mac `TOKEN_KEYCHAIN` items
 - [ ] `keepAwake.ts`: `caffeinate` / `SetThreadExecutionState` child (`src/lib/mac.ts` KeepAwake, `src/bridge.ts` EA mode)
 - [ ] `presence.ts`: idle time, screen locked, boot time (`src/lib/mac.ts` `atMac`, `bootTime`)

@@ -11,9 +11,9 @@
 // is lost: messages wait on disk), and the session restarts by itself once it is idle (the watchdog sees its
 // stamp or model no longer matches). The watchdog itself is always on.
 
+import { isLoaded, kickstart } from '../src/platform/services.ts'
 import { CLI } from '../src/lib/product.ts'
 import { appsStamp } from '../src/lib/apps.ts'
-import { execFileSync } from 'node:child_process'
 import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { CHAT_LABELS, CODE_VERSION, FEATURE_NAMES, FEATURES, type Feature, HEADS_UP_LABEL, NEEDS, isOn, needsAll, partNamed, readSettings, sessionTag, writeSettings } from '../src/lib/features.ts'
@@ -57,13 +57,8 @@ async function apply(changed: string): Promise<boolean> {
   let c
   try { c = readConfig() } catch { say(`${changed}. (Setup has not run yet: it takes effect when the services start.)`); return false }
   writeFiles(c)
-  const domain = `gui/${process.getuid!()}`
-  let restarted = false
-  try {
-    execFileSync('/bin/launchctl', ['print', `${domain}/${labels(c).bridge}`], { stdio: 'ignore' })
-    execFileSync('/bin/launchctl', ['kickstart', '-k', `${domain}/${labels(c).bridge}`], { stdio: 'ignore' })
-    restarted = true
-  } catch { /* not installed as a service (yet) */ }
+  // not installed as a service (yet) = nothing to restart
+  const restarted = await isLoaded(labels(c).bridge) && await kickstart(labels(c).bridge, { kill: true })
   say(`${changed}. ${restarted ? 'The bridge restarted (a few seconds); the session restarts by itself within a few minutes once it is idle.' : 'It takes effect when the services start.'}`)
   return restarted
 }

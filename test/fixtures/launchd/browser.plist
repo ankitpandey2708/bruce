@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Bruce's own browser: hidden Chrome for Testing with its own profile; his logins copied only on his yes. -->
+<plist version="1.0"><dict>
+  <key>Label</key><string>local.bruce.browser</string>
+  <key>ProgramArguments</key><array><string>/opt/homebrew/opt/node@24/bin/node</string><string>scripts/browser.ts</string><string>run</string></array>
+  <key>WorkingDirectory</key><string>/Users/sam/.bruce/current</string>
+  <key>EnvironmentVariables</key><dict><key>HOME</key><string>{HOME}</string><key>USER</key><string>{USER}</string><key>LOGNAME</key><string>{LOGNAME}</string><key>PATH</key><string>{PATH}</string><key>CLAUDE_WA_STATE</key><string>/Users/sam/.bruce/state</string><key>CLAUDE_WA_PORT</key><string>4517</string><key>CLAUDE_WA_TMUX_NAME</key><string>bruce</string><key>CLAUDE_WA_CLAUDE_BIN</key><string>/Users/sam/.local/bin/claude</string><key>TMUX_BIN</key><string>/opt/homebrew/bin/tmux</string><key>CLAUDE_WA_WHISPER_MODEL</key><string>/Users/sam/models/whisper/m.bin</string><key>CLAUDE_WA_CONFIG</key><string>/Users/sam/.bruce/config.env</string><key>CLAUDE_WA_APP_DIR</key><string>/Users/sam/.bruce</string><key>CLAUDE_WA_HOME</key><string>/Users/sam/.bruce/home</string></dict>
+  <key>StandardOutPath</key><string>/Users/sam/.bruce/state/browser.log</string>
+  <key>StandardErrorPath</key><string>/Users/sam/.bruce/state/browser.log</string>
+  <key>RunAtLoad</key><true/><key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict><key>ThrottleInterval</key><integer>10</integer>
+</dict></plist>
