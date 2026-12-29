@@ -53,9 +53,9 @@ Work happens on `main`. No design or plan documents: this file is the record of 
 25. [x] Network check: `scutil -r` stays on macOS; on Windows a network is up and there is a default route (also sends nothing)
 
 ### Clean stop and restart (SIGTERM ends a process at once on Windows)
-26. [ ] Bridge self-restart: `bridge.stop()` then `process.exit(0)` instead of `process.kill(self, 'SIGTERM')` (`src/bridge.ts` ~8590)
-27. [ ] Bridge `POST /stop` on its loopback API (token-protected) for the supervisor and `cli stop`
-28. [ ] Supervisor asks the job to stop cleanly before ending it (today: ends the process tree at once), together with the bridge's `POST /stop`
+26. [x] Bridge self-restart after a switch: its own clean stop (`bridge.stop()`, then exit 0) instead of SIGTERM to itself; launchd or the supervisor starts it again
+27. [x] Bridge `POST /stop` (token-protected, answers then stops cleanly, exit 0); tested with a real stand-in bridge
+28. [x] Supervisor clean stop: a stop note beside the job file (no restart), the job asked over its stop address (the bridge: `POST /stop` with its token), up to 10 s, then whatever is left is ended; tested with Task Scheduler
 29. [ ] Bruce's Chrome: DevTools `Browser.close` before any kill (`scripts/browser.ts`, `src/lib/browser-control.ts`)
 
 ### Session

@@ -3,7 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir, userInfo } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -65,6 +65,37 @@ test('a job is registered, started, restarted, paused and taken out again', { sk
   } finally {
     await ensureUnloaded(label).catch(() => {})
     rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('on Windows a job with a stop address is asked to stop, and stops cleanly, before anything is ended', { skip: process.platform !== 'win32' && 'launchd asks with SIGTERM', timeout: 120_000 }, async () => {
+  const label = `local.brucetest.stop${process.pid}`
+  const dir = mkdtempSync(join(tmpdir(), 'services-'))
+  const port = 48000 + (process.pid % 1000)
+  const clean = join(dir, 'clean'), tokenFile = join(dir, 'token'), up = join(dir, 'up')
+  writeFileSync(tokenFile, 'secret-token\n')
+  const script = join(dir, 'server.js')
+  writeFileSync(script, `const fs = require('fs')
+require('http').createServer((req, res) => {
+  if (req.method === 'POST' && req.url === '/stop' && req.headers.authorization === 'Bearer secret-token') { res.end('{}'); fs.writeFileSync(${JSON.stringify(clean)}, 'yes'); setTimeout(() => process.exit(0), 300) }
+  else { res.statusCode = 401; res.end() }
+}).listen(${port}, '127.0.0.1', () => fs.writeFileSync(${JSON.stringify(up)}, String(process.pid)))`)
+  for (const [f, body] of serviceFiles({ label, program: [process.execPath, script], cwd: dir, log: join(dir, 'job.log'), atLoad: true, keepAlive: true, throttle: 1,
+    stop: { url: `http://127.0.0.1:${port}/stop`, tokenFile } }, { node: process.execPath, kitDir: KIT, dir })) writeFileSync(f, body)
+  try {
+    assert.equal(await ensureLoaded(label, dir), 'loaded')
+    const pid = await until('the job to start', () => { try { return Number(readFileSync(up, 'utf8')) || undefined } catch { return undefined } })
+    assert.equal(await stop(label), true)
+    assert.equal(readFileSync(clean, 'utf8'), 'yes') // it stopped itself, on request
+    await until('the job to end', () => isAlive(pid) ? undefined : true)
+    await sleep(2500)
+    assert.equal(existsSync(join(dir, `${label}.stop`)), false)
+    rmSync(up, { force: true })
+    await sleep(1500)
+    assert.equal(existsSync(up), false, 'not started again')
+  } finally {
+    await ensureUnloaded(label).catch(() => {})
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
   }
 })
 

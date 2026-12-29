@@ -270,7 +270,9 @@ export function jobFor(component: 'bridge' | 'session' | 'history' | 'browser', 
   const program = component === 'bridge' ? [c.NODE_BIN, 'src/bridge.ts']
     : platform === 'win32' ? [c.NODE_BIN, 'scripts/session-keeper.ts'] : ['/bin/zsh', 'scripts/session-keeper.sh']
   return { label, program, cwd: c.KIT_DIR, env: serviceEnv(c), log: log(component === 'bridge' ? 'bridge.log' : 'session.log'),
-    atLoad: true, keepAlive: true, throttle: component === 'bridge' ? 10 : 30 }
+    atLoad: true, keepAlive: true, throttle: component === 'bridge' ? 10 : 30,
+    // Windows asks the bridge to stop over its own API (POST /stop), as launchd's SIGTERM does on macOS
+    ...(component === 'bridge' ? { stop: { url: `http://127.0.0.1:${c.CLAUDE_WA_PORT}/stop`, tokenFile: join(c.CLAUDE_WA_STATE, 'token') } } : {}) }
 }
 
 /** The launchd file of a job (macOS). */

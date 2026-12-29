@@ -7,9 +7,12 @@
 // than 0). Not kept alive: run once, and this ends with the job's exit code. Never two starts within the job's
 // throttle (launchd's ThrottleInterval, 10 s unless the job says otherwise). The job's output and errors go to its log;
 // this program's own lines go to services.log in the same folder.
+//
+// A stop note (<dir>/<label>.stop, left by src/platform/services.ts before it asks the job to stop) means the job's
+// ending was asked for: this then ends too instead of starting it again, and clears the note.
 
 import { spawn } from 'node:child_process'
-import { appendFileSync, closeSync, mkdirSync, openSync, readFileSync } from 'node:fs'
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { ServiceJob } from '../src/platform/services.ts'
 
@@ -20,6 +23,8 @@ const logDir = dirname(job.log ?? job.errLog ?? file)
 try { mkdirSync(logDir, { recursive: true }) } catch {}
 const note = (msg: string) => { try { appendFileSync(join(logDir, 'services.log'), `${new Date().toISOString()} ${job.label} ${msg}\n`) } catch {} }
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+const stopNote = file.replace(/\.job\.json$/, '') + '.stop'
+try { rmSync(stopNote, { force: true }) } catch {} // one left from before this start counts for nothing
 
 let child: ReturnType<typeof spawn> | undefined
 for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => { note(`stopping (${sig})`); child?.kill(); process.exit(0) })
@@ -46,6 +51,7 @@ const throttle = (job.throttle ?? 10) * 1000
 for (;;) {
   const started = Date.now()
   const code = await once()
+  if (existsSync(stopNote)) { try { rmSync(stopNote, { force: true }) } catch {}; note('stopped on request'); process.exit(0) }
   const again = job.keepAlive === true || (job.keepAlive === 'on-failure' && code !== 0)
   if (!again) process.exit(code)
   await sleep(Math.max(0, throttle - (Date.now() - started)))

@@ -67,3 +67,9 @@ test('on macOS a job is one launchd file', () => {
   assert.deepEqual(files.map(f => f[0].replace(/\\/g, '/')), ['/x/launchd/local.bruce.bridge.plist'])
   assert.equal(files[0]![1], launchdPlist(always))
 })
+
+test('the bridge job says how to ask it to stop: its own API with its token (launchd\'s file is unchanged by it)', () => {
+  const j = jobFor('bridge', CONF, 'win32')
+  assert.deepEqual({ ...j.stop, tokenFile: j.stop!.tokenFile.replace(/\\/g, '/') }, { url: 'http://127.0.0.1:4517/stop', tokenFile: '/Users/sam/.bruce/state/token' })
+  assert.doesNotMatch(launchdPlist(j), /stop/)
+})

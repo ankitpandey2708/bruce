@@ -442,6 +442,8 @@ export type BridgeDeps = {
   appsTickMs?: number
   /** a notification on the Mac: WhatsApp logged this Mac out, or was never linked, so the chat can't carry the news. Left out = none. */
   notifyMac?: (title: string, text: string) => Promise<boolean>
+  /** POST /stop: stop the way a stop signal does (main's shutdown). Windows has no gentle signal: this is how a supervisor asks. */
+  onStopRequest?: () => void
   /** while logged out and nobody was at the Mac to see that: how often the bridge looks whether she is back (ms) */
   logoutTellMs?: number
   /** ms; when this Mac was last set up, or last showed a link code (null = not known). Default: setupAtFrom. */
@@ -7378,6 +7380,13 @@ export class Bridge {
     switch (`${req.method} ${url.pathname}`) {
       case 'GET /ping': // heartbeat: no database, no WhatsApp; answers whenever the main thread is free
         return json(res, 200, { ok: true, status: this.status })
+      case 'POST /stop': { // the supervisor or the command line: stop cleanly (the answer goes out first)
+        const stop = this.d.onStopRequest
+        if (!stop) throw new BridgeError(404, 'this bridge is not stopped this way')
+        log('stop_requested', {})
+        res.once('finish', () => setImmediate(stop))
+        return json(res, 200, { ok: true, stopping: true })
+      }
       case 'GET /busy': // the update job: may it switch versions now? waited = seconds the tested release has waited (src/lib/upkeep.ts)
         return json(res, 200, { busy: await this.busyNow(Math.max(0, Number(q('waited') ?? 0) || 0) * 1000) })
       case 'GET /health': {
@@ -8580,6 +8589,9 @@ async function unlinkOffline(sessionDir: string): Promise<void> {
   })
 }
 
+/** Stops this bridge cleanly and ends it (main sets the real one once the bridge runs). */
+let stopSelf: () => void = () => process.exit(0)
+
 /** What the real bridge does after he switched a part: re-make the session's files, then restart (launchd starts it again). */
 async function applySwitch(): Promise<void> {
   try {
@@ -8588,7 +8600,8 @@ async function applySwitch(): Promise<void> {
   } catch (e) { log('files_not_remade', { error: String((e as Error).message).slice(0, 200) }) }
   if (process.env.CLAUDE_WA_SERVICE === '1') {
     log('restarting_for_switch', {})
-    setTimeout(() => process.kill(process.pid, 'SIGTERM'), 1500).unref()
+    // the clean stop, then exit 0 (launchd or the supervisor starts it again); a signal to itself would end it at once on Windows
+    setTimeout(() => stopSelf(), 1500).unref()
   }
 }
 
@@ -8788,6 +8801,7 @@ async function main(): Promise<void> {
     // WhatsApp (tests, proofs) never shows anything on this Mac's screen and never holds it awake.
     atMac: () => atMac(),
     notifyMac: standinSock ? undefined : notifyMac,
+    onStopRequest: () => stopSelf(),
     voiceReady: () => voiceReady(STATE_DIR),
     hasWhatsAppApp: () => existsSync(WHATSAPP_APP),
     keepAwake,
@@ -8814,6 +8828,7 @@ async function main(): Promise<void> {
   // launchd asks with SIGTERM and kills 5 s later: stop() ends the WhatsApp link and finishes the login's writes first
   let stopping = false
   const shutdown = () => { if (stopping) return; stopping = true; void bridge.stop().catch(e => log('stop_failed', { error: String((e as Error)?.message ?? e).slice(0, 200) })).finally(() => process.exit(0)) }
+  stopSelf = shutdown
   process.on('SIGTERM', shutdown)
   process.on('SIGINT', shutdown)
   process.on('unhandledRejection', e => log('unhandled_rejection', { error: String((e as any)?.message ?? e) }))

@@ -11,10 +11,10 @@
 // not switched off. A paused job (stop) is not loaded but keeps its file, so ensureLoaded brings it back.
 
 import { execFile } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, userInfo } from 'node:os'
 import { join, win32 } from 'node:path'
-import { powershell, processList } from './processes.ts'
+import { isAlive, powershell, processList } from './processes.ts'
 
 export type ServiceJob = {
   /** the job's name in the scheduler: letters, digits, dots, dashes and underscores */
@@ -41,6 +41,11 @@ export type ServiceJob = {
   background?: boolean
   /** lower disk priority (macOS) */
   lowIO?: boolean
+  /**
+   * How to ask it to stop cleanly (Windows: there is no gentle signal there): POST to this loopback address with the
+   * token in the file as a Bearer token. Asked first, then up to 10 s, then it is ended. macOS: launchd's SIGTERM does this.
+   */
+  stop?: { url: string; tokenFile: string }
 }
 
 const WIN = process.platform === 'win32'
@@ -141,20 +146,38 @@ const launchctl = (args: string[]) => run('/bin/launchctl', args)
 const schtasks = (args: string[]) => run('schtasks.exe', args, 30_000)
 /** Ready, Running, Disabled, … or '' when there is no such task (Task Scheduler's own words, the same in every language). */
 const taskState = (label: string) => (powershell(`(Get-ScheduledTask -TaskName '${label}' -ErrorAction SilentlyContinue).State`) ?? '').trim()
-/** The processes a task runs, outermost first: its console host, the supervisor, the job. */
-function taskProcesses(label: string): number[] {
+/** A task's running supervisors: each one's outermost process (its console host) and the job file it runs. */
+function taskProcesses(label: string): { top: number; sup: number; jobFile: string }[] {
   const rows = processList() ?? []
-  const sup = rows.filter(r => /supervise\.ts/.test(r.command) && r.command.includes(`${label}.job.json`))
-  const out: number[] = []
-  for (const s of sup) {
+  return rows.filter(r => /supervise\.ts/.test(r.command) && r.command.includes(`${label}.job.json`)).map(s => {
     const host = rows.find(r => r.pid === s.ppid && /conhost/i.test(r.command))
-    out.push(host ? host.pid : s.pid)
-  }
-  return out
+    return { top: host ? host.pid : s.pid, sup: s.pid, jobFile: s.command.match(/"([^"]*\.job\.json)"/)?.[1] ?? '' }
+  })
 }
-/** Ends a task's processes, all of them (taskkill /T: the whole tree under each). */
+/** Asks a job to stop cleanly over its stop address; true = it said yes. */
+async function askStop(jobFile: string): Promise<boolean> {
+  try {
+    const j: ServiceJob = JSON.parse(readFileSync(jobFile, 'utf8'))
+    if (!j.stop) return false
+    const token = readFileSync(j.stop.tokenFile, 'utf8').trim()
+    const r = await fetch(j.stop.url, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(5000) })
+    return r.ok
+  } catch { return false }
+}
+/**
+ * Ends a task: a stop note beside the job file (the supervisor then does not start the job again), the job asked to stop
+ * cleanly when it has a stop address, up to 10 s for it and its supervisor to end, then whatever is left is ended (taskkill /T).
+ */
 async function endTask(label: string): Promise<void> {
-  for (const pid of taskProcesses(label)) await run('taskkill.exe', ['/PID', String(pid), '/T', '/F'])
+  const running = taskProcesses(label)
+  for (const t of running) {
+    if (!t.jobFile) continue
+    const note = t.jobFile.replace(/\.job\.json$/, '') + '.stop'
+    try { writeFileSync(note, '') } catch {}
+    if (await askStop(t.jobFile)) for (let i = 0; i < 100 && isAlive(t.sup); i++) await sleep(100)
+  }
+  for (const t of running) if (isAlive(t.top)) await run('taskkill.exe', ['/PID', String(t.top), '/T', '/F'])
+  for (const t of running) if (t.jobFile) try { rmSync(t.jobFile.replace(/\.job\.json$/, '') + '.stop', { force: true }) } catch {}
   await schtasks(['/End', '/TN', label])
 }
 function wantsStart(dir: string, label: string): boolean {
