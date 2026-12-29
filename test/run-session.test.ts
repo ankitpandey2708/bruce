@@ -46,6 +46,7 @@ test('the keeper starts run-session in tmux with a clean environment on macOS, a
   const mac = sessionCommand({ node: '/opt/node', kit: '/k it', home: "/Users/o'neil", user: 'sam', path: '/usr/bin:/bin', platform: 'darwin' })
   assert.equal(mac.length, 1)
   assert.match(mac[0]!, /^env -i HOME='\/Users\/o'\\''neil' USER='sam' LOGNAME='sam' SHELL=\/bin\/zsh TERM=xterm-256color LANG=en_US\.UTF-8 PATH='\/usr\/bin:\/bin' '\/opt\/node' '\/k it[\\/]scripts[\\/]run-session\.ts' --keeper$/)
+  assert.match(sessionCommand({ node: '/n', kit: '/k', home: '/h', user: 'u', path: '/b', platform: 'darwin', config: '/c/config.env' })[0]!, / PATH='\/b' CLAUDE_WA_CONFIG='\/c\/config\.env' '\/n' /)
   const win = sessionCommand({ node: 'C:\\node.exe', kit: 'C:\\k', home: '', user: '', path: '', platform: 'win32' })
   assert.deepEqual(win.map(s => s.replace(/\\/g, '/')), ['C:/node.exe', 'C:/k/scripts/run-session.ts', '--keeper'])
 })

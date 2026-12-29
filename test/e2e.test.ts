@@ -74,6 +74,7 @@ test('a message goes from the phone through the bridge, the keeper\'s session an
     for (const p of procs) p.kill()
     try { execFileSync(TMUX, ['kill-session', '-t', `=${name}`], { stdio: 'ignore', timeout: 10_000, windowsHide: true }) } catch {}
     await Promise.all(procs.map(p => p.exitCode != null ? null : new Promise(r => p.on('exit', r))))
-    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })
+    // best effort: psmux's server can hold the folder a little longer on Windows
+    try { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }) } catch {}
   }
 })

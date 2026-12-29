@@ -67,12 +67,12 @@ async function chooseYes(): Promise<boolean> {
 }
 
 /** The command the tmux session runs: run-session.ts with a clean environment (zsh's env -i on macOS; on Windows run-session.ts cleans it). */
-export function sessionCommand(o: { node: string; kit: string; home: string; user: string; path: string; platform?: NodeJS.Platform }): string[] {
+export function sessionCommand(o: { node: string; kit: string; home: string; user: string; path: string; platform?: NodeJS.Platform; config?: string }): string[] {
   const win = (o.platform ?? process.platform) === 'win32'
   const script = (win ? win32 : posix).join(o.kit, 'scripts', 'run-session.ts')
   if (win) return [o.node, script, '--keeper']
   const q = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`
-  return [`env -i HOME=${q(o.home)} USER=${q(o.user)} LOGNAME=${q(o.user)} SHELL=/bin/zsh TERM=xterm-256color LANG=en_US.UTF-8 PATH=${q(o.path)} ${q(o.node)} ${q(script)} --keeper`]
+  return [`env -i HOME=${q(o.home)} USER=${q(o.user)} LOGNAME=${q(o.user)} SHELL=/bin/zsh TERM=xterm-256color LANG=en_US.UTF-8 PATH=${q(o.path)}${o.config ? ` CLAUDE_WA_CONFIG=${q(o.config)}` : ''} ${q(o.node)} ${q(script)} --keeper`]
 }
 
 let consentNoted = 0
@@ -84,7 +84,8 @@ async function startSession(): Promise<void> {
   let conf = ''
   try { conf = readFileSync(join(HOME_DIR, 'session.conf'), 'utf8').split(/\r?\n/).filter(l => /^(MODEL|EFFORT)=/.test(l)).join(' ') } catch {}
   say(`starting session (${conf})`)
-  const cmd = sessionCommand({ node: NODE, kit: KIT_DIR, home: process.env.HOME || homedir(), user: USER, path: process.env.PATH ?? '' })
+  // the config the keeper was given (a setting elsewhere than beside the code) goes with the clean environment too
+  const cmd = sessionCommand({ node: NODE, kit: KIT_DIR, home: process.env.HOME || homedir(), user: USER, path: process.env.PATH ?? '', config: process.env.CLAUDE_WA_CONFIG })
   tmux(['new-session', '-d', '-s', NAME, '-x', '220', '-y', '60', '-c', HOME_DIR, ...(WIN ? ['--', ...cmd] : cmd)])
   let trusted = false, accepted = false, confirmed = false
   // two minutes: run-session checks her Claude account's apps (up to 25 s) and asks ccd before claude starts

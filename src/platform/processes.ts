@@ -8,10 +8,18 @@ import { type ProcRow, parsePs } from '../lib/idle.ts'
 const WIN = process.platform === 'win32'
 
 /** PowerShell, without a profile or a window; what it prints, or null when it failed. */
+/** Windows PowerShell 5 started from PowerShell 7 inherits 7's module path and then can't load its own modules
+ *  (Get-ScheduledTask, Get-Acl): every PowerShell this starts gets the path its own way. */
+export function psEnv(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
+  const e: NodeJS.ProcessEnv = { ...process.env, ...extra }
+  for (const k of Object.keys(e)) if (k.toLowerCase() === 'psmodulepath') delete e[k]
+  return e
+}
+
 export function powershell(script: string, timeout = 20_000): string | null {
   try {
     return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script],
-      { encoding: 'utf8', timeout, windowsHide: true, maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] })
+      { encoding: 'utf8', timeout, windowsHide: true, maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'], env: psEnv() })
   } catch { return null }
 }
 
@@ -77,7 +85,7 @@ export function processListAsync(): Promise<ProcRow[] | null> {
     ? ['powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', CIM()], parseCim] as const
     : ['/bin/ps', ['-axo', 'pid=,ppid=,command='], parsePs] as const
   return new Promise(res => {
-    execFile(cmd, [...args], { encoding: 'utf8', timeout: 20_000, windowsHide: true, maxBuffer: 64 << 20 },
+    execFile(cmd, [...args], { encoding: 'utf8', timeout: 20_000, windowsHide: true, maxBuffer: 64 << 20, ...(WIN ? { env: psEnv() } : {}) },
       (err, out) => res(err ? null : parse(out)))
   })
 }

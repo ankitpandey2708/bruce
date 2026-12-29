@@ -4,6 +4,7 @@
 import { chmodSync, mkdirSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
+import { psEnv } from './processes.ts'
 
 const SYSTEM_SID = 'S-1-5-18'
 // by full path: Git for Windows puts its own whoami (another program, other flags) earlier on PATH
@@ -27,7 +28,7 @@ export function makePrivate(dir: string, platform: NodeJS.Platform = process.pla
 /** Who may open the folder (Windows): the SIDs on its access list, and whether any entry is inherited. */
 export function accessList(dir: string): { sids: string[]; inherited: boolean } {
   const ps = `$a = Get-Acl -LiteralPath $env:BRUCE_DIR; $a.Access | ForEach-Object { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value + '|' + $_.IsInherited }`
-  const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { encoding: 'utf8', windowsHide: true, env: { ...process.env, BRUCE_DIR: dir } })
+  const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { encoding: 'utf8', windowsHide: true, env: psEnv({ BRUCE_DIR: dir }) })
   const rows = out.split(/\r?\n/).filter(Boolean).map(l => l.trim().split('|'))
   return { sids: [...new Set(rows.map(r => r[0]!))].sort(), inherited: rows.some(r => r[1] === 'True') }
 }

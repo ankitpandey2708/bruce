@@ -25,7 +25,7 @@ test('a PATH is joined with this system\'s separator, without repeats or empties
   assert.equal(joinPath(['C:\\a', 'C:\\b', 'C:\\a'], 'win32'), 'C:\\a;C:\\b')
 })
 
-test('an npm wrapper on Windows is followed to the program it starts', () => {
+test('an npm wrapper on Windows is followed to the program it starts', { skip: process.platform !== 'win32' && 'npm wrappers are Windows files' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'bins-'))
   try {
     const exe = join(dir, 'node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe')
