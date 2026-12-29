@@ -7,7 +7,7 @@
 // his normal Claude Code login. The token only ever goes into the child's environment:
 // never argv, never logs.
 
-import { execFileSync, spawn as nodeSpawn } from 'node:child_process'
+import { spawn as nodeSpawn } from 'node:child_process'
 import { chmodSync, existsSync, readFileSync, statSync } from 'node:fs'
 import { homedir, tmpdir, userInfo } from 'node:os'
 import { dirname, join } from 'node:path'
