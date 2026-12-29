@@ -9,7 +9,8 @@ on:
 
 concurrency:
   group: test-${{ github.ref }}
-  cancel-in-progress: true
+  # main: a run already going finishes (so its release goes out); a newer push waits, and only the newest waiting one runs
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   windows:
