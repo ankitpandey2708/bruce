@@ -36,7 +36,8 @@ Work happens on `main`. No design or plan documents: this file is the record of 
 ### Test foundation
 - [x] `npm test` (Node's own test runner, `test/**/*.test.ts`)
 - [x] `test/loads.test.ts`: every module loads on this system
-- [ ] GitHub Actions: `windows-latest` (psmux from choco) on every push; `macos-latest` (tmux from Homebrew) on pushes to `main`, kept under ~5 min (private repo, Mac minutes cost 10×)
+- [x] GitHub Actions (`.github/workflows/test.yml`): Windows on every push, macOS on `main` and by hand, 10-min limit per job; first run green on both (29 Dec 2026)
+- [ ] Add psmux (Windows) and tmux (macOS) to the test runs once a test needs them
 - [ ] Characterization tests of the zsh `bin/cli` (run on the macOS machine) before each command moves to TypeScript
 - [ ] End-to-end test: fake WhatsApp → bridge → channel → keeper → a fake Claude (an MCP client, no account needed) in tmux/psmux → reply
 
