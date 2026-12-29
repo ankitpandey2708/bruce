@@ -44,7 +44,7 @@ Work happens on `main`. No design or plan documents: this file is the record of 
 16. [x] `services.ts`: one job description (`ServiceJob`) written as a launchd file (macOS) or a Task Scheduler task + job file (Windows); `ensureLoaded` / `ensureUnloaded` / `stop` (pause) / `kickstart` / `isLoaded` on both. Mac files byte-for-byte as before (fixtures in `test/fixtures/launchd/`). Tested for real with Task Scheduler on Windows (no admin needed) and on the macOS CI machine
 17. [x] `scripts/supervise.ts`: Windows keep-alive like launchd (always / on failure / once, throttle, output to the job log, its own lines to `services.log`)
 18. [x] Callers switched: `src/bridge.ts` (people job, browser job), `scripts/browser.ts` (pause/resume/start), `scripts/features.ts` (restart after a switch); `src/lib/launchd.ts` removed
-19. [ ] `secrets.ts`: `@napi-rs/keyring` (dependency already added); replace `security find-generic-password` in `src/lib/reactpick.ts`, `scripts/run-session.sh`, `scripts/watchdog.ts`; check it reads existing Mac `TOKEN_KEYCHAIN` items
+19. [x] `secrets.ts`: `readSecret` / `saveSecret` / `deleteSecret` (`security` on macOS, input on stdin so the value never shows in `ps`; `@napi-rs/keyring` on Windows); the Claude token reader (`src/lib/reactpick.ts`, `scripts/watchdog.ts`) uses it. `run-session.sh` moves with task 30
 20. [ ] `keepAwake.ts`: `caffeinate` / `SetThreadExecutionState` child (`src/lib/mac.ts` KeepAwake, `src/bridge.ts` EA mode)
 21. [ ] `presence.ts`: idle time, screen locked, boot time (`src/lib/mac.ts` `atMac`, `bootTime`)
 22. [ ] `notify.ts`: `osascript` / Windows toast (`src/lib/mac.ts` `notifyMac`)

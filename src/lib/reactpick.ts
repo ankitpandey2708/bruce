@@ -14,6 +14,7 @@ import { dirname, join } from 'node:path'
 import { type CcdState, ccdAccount, ccdEnv, ccdState } from './ccd.ts'
 import { refusedTokenPrint, tokenPrint } from './claude-blocked.ts'
 import { TOKEN_KEYCHAIN, TOKEN_KEYCHAIN_FILE } from './paths.ts'
+import { readSecret, secretRef, type SecretRef } from '../platform/secrets.ts'
 
 export type PickInput = { text?: string; mediaType?: string; transcript?: string }
 export type Picker = (input: PickInput) => Promise<string | null>
@@ -183,21 +184,15 @@ export function cleanToken(raw: string): string | null {
 }
 
 /**
- * A token kept in the Mac's keychain instead of a file: `service/account` of a generic password item, and
- * optionally the keychain file (a sandbox with its own HOME cannot find the login keychain by itself).
- * Read with /usr/bin/security at use, passed in the child's environment only, never written anywhere.
+ * A token kept in the system's secret store instead of a file (the Keychain on macOS, Credential Manager on Windows):
+ * `service/account`, and optionally the keychain file (macOS: a sandbox with its own HOME cannot find the login
+ * keychain by itself). Read at use (src/platform/secrets.ts), passed in the child's environment only, never written anywhere.
  */
-export type KeychainItem = { service: string; account: string; file?: string }
-export function keychainItem(spec: string | undefined, file?: string): KeychainItem | null {
-  const m = (spec ?? '').match(/^([\w.@-]{1,80})\/([\w.@-]{1,80})$/)
-  return m ? { service: m[1]!, account: m[2]!, ...(file ? { file } : {}) } : null
-}
+export type KeychainItem = SecretRef
+export const keychainItem = (spec: string | undefined, file?: string): KeychainItem | null => secretRef(spec, file)
 export function readKeychain(k: KeychainItem): string | null {
-  try {
-    const out = execFileSync('/usr/bin/security', ['find-generic-password', '-s', k.service, '-a', k.account, '-w', ...(k.file ? [k.file] : [])],
-      { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] })
-    return cleanToken(out)
-  } catch { return null }
+  const v = readSecret(k)
+  return v == null ? null : cleanToken(v)
 }
 
 /**
