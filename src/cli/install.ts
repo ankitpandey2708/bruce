@@ -68,7 +68,8 @@ export async function install(ctx: Ctx, _args: string[]): Promise<number> {
   }
   o.ok('tmux', 'psmux')
   const claude = findClaude(ctx)
-  if (!claude) o.fail('Claude Code is not on this PC', `${ctx.title} runs on Claude Code. Install it and sign in once (https://claude.com/claude-code), then run the same line again.`)
+  // like the Mac: Claude Code is the person's own, installed and signed in by them (signing in needs their browser)
+  if (!claude) o.fail('Claude Code is not on this PC', `${ctx.title} runs on Claude Code. Install it (in PowerShell: irm https://claude.ai/install.ps1 | iex), sign in once by running claude, then run the same line again.`)
   const cv = spawnSync(claude, ['--version'], { encoding: 'utf8', windowsHide: true }).stdout?.split(/\s/)[0] ?? ''
   o.ok(`Claude Code ${cv}`, 'uses the login you already have')
 
