@@ -1,6 +1,6 @@
-// The product's name, in ONE place: product.json at the repo root. Everything else (the command, the folder
-// it installs into, the background services, the tmux session, the name WhatsApp shows under Linked devices,
-// the release files) is made from it. Renaming = change product.json, rename the GitHub repo, cut a release.
+// The product's name, in ONE place: DEFAULT_PRODUCT below (a product.json at the repo root, if one is ever added,
+// takes its place). Everything else (the command, the folder it installs into, the background services, the tmux
+// session, the name WhatsApp shows under Linked devices, the release files) is made from it.
 
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -13,8 +13,7 @@ import { tilde, trimSep } from '../platform/pathText.ts'
  * npm: the package's name (its file is <npm>-<version>.tgz). It was on npm until 0.13.0; his words, 25 Dec 2026: "I don't
  * want it on NPM." install: the line people run in Terminal. releases: where installs and updates come from, laid out like
  * a GitHub repo's releases (his site keeps them; the only place since 28 Dec 2026). source: the repository the release
- * run is made in (scripts/public-sync.sh, .github/workflows/release.yml); private since 28 Dec 2026 ("this is proprietary,
- * built and not for public"), so the package names it nowhere (scripts/pack.ts takes it out with repo).
+ * run is made in. Releases are made by .github/workflows/test.yml (scripts/release.ts) in this repo, whose code is public.
  */
 export type Product = { name: string; title: string; repo?: string; npm: string; port: number; tagline: string; formerly?: string; setup?: string; install?: string; releases?: string; source?: string; gapReports?: string; liveCount?: string }
 

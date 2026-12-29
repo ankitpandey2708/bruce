@@ -1,7 +1,7 @@
 // Does this version start on this Mac? The update runs this before it switches (bin/cli start_check), in place of the
 // full tests it used to run on every Mac. The owner, 17 Dec 2026: "Each Mac runs these tests before they accept an
 // update, don't you think that's a little too much? And if something breaks, then they should tell us, and we can auto
-// fix it." The full tests run before a release is published (scripts/release.sh, and GitHub's run on the tag); twice a
+// fix it." The full tests run before a release is published (GitHub's run on main, .github/workflows/test.yml); twice a
 // test that failed for the test's own reasons (a time zone, a frozen date) stopped every Mac from updating.
 //
 // This loads all of Bruce's code with this Mac's node: the bridge, the channel and every part. Nothing starts (each

@@ -1,6 +1,6 @@
 // The smaller commands, in TypeScript. `awake`, `apps`, `browser`, `vault`, `session-question` and `session-answer`
 // behave the same on both systems; `open-whatsapp`, `files`, `get-node` and `check-name` have a Windows form here
-// (a Mac keeps bin/cli's for those until zsh goes, checklist task 60).
+// (the Mac's are in src/cli/mac.ts).
 
 import { renameSync, writeFileSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'

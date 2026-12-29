@@ -1,6 +1,6 @@
 // What every command of the product's command line knows: its names, its folders, this computer's settings, and how
-// it prints (plain lines for an agent or a log, the look of Claude Code's first run in a terminal). The TypeScript
-// side of bin/cli (zsh, macOS); the same words, so a person or a chat reading either sees the same thing.
+// it prints (plain lines for an agent or a log, the look of Claude Code's first run in a terminal). The same on both
+// systems: bin/cli (a short launcher, Mac) and bin/<name>.cmd (Windows) both hand over to bin/cli.ts.
 
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'

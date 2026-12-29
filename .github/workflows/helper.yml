@@ -1,0 +1,34 @@
+# The Mac's history helper, ready-made (src/native/wa-history-copy.c, src/lib/history-helper.ts prebuild): built on
+# GitHub's Mac for each version of its source, both chips in one file, signed ad hoc with the hardened runtime, into a
+# release tagged helper-<the source's sha256, 12 characters> (a pre-release, so "latest" stays Bruce's own). Each
+# Bruce release takes it from there into prebuilt/ (scripts/pack.ts), so no Mac has to compile it.
+name: mac helper
+on:
+  push:
+    branches: [main]
+    paths: ['src/native/**', 'src/lib/history-helper.ts', '.github/workflows/helper.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: build and publish the helper for this source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sum=$(shasum -a 256 src/native/wa-history-copy.c | cut -c1-12); tag=helper-$sum
+          if gh release view "$tag" >/dev/null 2>&1; then echo "there already: $tag"; exit 0; fi
+          node bin/cli.ts history-helper prebuild out
+          (cd out && shasum -a 256 -c wa-history-copy.sha256 && lipo -archs wa-history-copy && codesign --verify wa-history-copy)
+          gh release create "$tag" out/wa-history-copy out/wa-history-copy.sha256 out/wa-history-copy.source-sha256 \
+            --prerelease --target "$GITHUB_SHA" --title "Mac history helper ($sum)" \
+            --notes "The Mac's history helper for wa-history-copy.c with sha256 starting $sum. Bruce's releases carry it in prebuilt/."

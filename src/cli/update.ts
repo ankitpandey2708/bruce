@@ -1,4 +1,4 @@
-// update, rollback: the same as bin/cli's (zsh), in TypeScript, for both systems.
+// update, rollback: in TypeScript, for both systems.
 //
 // Releases come from the public releases repo (product.ts releasesUrl), laid out like a GitHub repo's releases:
 // latest/download/latest.json says the newest version, its file and the file's integrity (sha512; scripts/pack.ts

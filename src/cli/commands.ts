@@ -1,5 +1,5 @@
 // The everyday commands: status, help, start / stop / restart, logs, link, settings, on / off, message, chats,
-// claude-check, claude-token, uninstall, again, version. The same words as bin/cli (zsh), with Mac or PC as fits.
+// claude-check, claude-token, uninstall, again, version. The same words on both systems, with Mac or PC as fits.
 import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -69,8 +69,8 @@ export async function status(ctx: Ctx): Promise<number> {
     else o.skip('Old chats', `${ctx.me} history`)
   }
   else {
-    const fda = spawnSync('zsh', [cur(ctx, 'scripts', 'history-helper.sh'), 'status'], { encoding: 'utf8' }).stdout?.split('\n')[0] ?? ''
-    if (fda.includes('Full Disk Access: ON')) o.ok('Old chats', 'readable')
+    const { historyReadableMac } = await import('./mac.ts')
+    if (await historyReadableMac(ctx)) o.ok('Old chats', 'readable')
     else if (!existsSync('/Applications/WhatsApp.app')) o.skip('Old chats', `need WhatsApp for Mac first (free: whatsapp.com/download), then ${ctx.me} history`)
     else o.skip('Old chats', `${ctx.me} history`)
   }

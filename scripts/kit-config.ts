@@ -331,7 +331,7 @@ export function sessionSettings(c: KitConfig, platform: NodeJS.Platform = proces
   // Its notebook (home/topics), the heads-up prompt (home/roundup-prompt.md), and what he likes (home/preferences.md,
   // home/guides/) stay editable. EA mode's rules (ea-prompt.md: never pay, send checks only) are the product's.
   const kit = abs(c.KIT_DIR)
-  const kitFiles = ['src/**', 'scripts/**', 'test/**', 'launchd/**', 'setup.sh', 'config.env', 'package.json', 'package-lock.json',
+  const kitFiles = ['src/**', 'scripts/**', 'test/**', 'launchd/**', 'config.env', 'package.json', 'package-lock.json',
     'home/settings.json', 'home/mcp-whatsapp.json', 'home/session.conf', 'home/CLAUDE.md', 'home/CLAUDE.template.md',
     ...SIDE_RULES.flatMap(([, f]) => [`home/${f}`, `home/${f.replace(/\.md$/, '.template.md')}`]), 'bin/**', 'product.json']
   // The session's own folder outside the kit (the installed product): what is made for it stays out of its reach too.

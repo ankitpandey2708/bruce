@@ -54,7 +54,7 @@ export async function run(argv: string[], ctx: Ctx = makeCtx()): Promise<number>
   if (ctx.win && c === 'get-node') return (await import('../src/cli/more.ts')).getNode(ctx, out(ctx))
   if (ctx.win && c === 'check-name') return (await import('../src/cli/more.ts')).checkName(ctx, out(ctx))
   // the Mac forms (src/cli/mac.ts)
-  if (!ctx.win && ['open-whatsapp', 'files', 'get-node', 'check-name', 'voice-setup', 'history'].includes(c)) {
+  if (!ctx.win && ['open-whatsapp', 'files', 'get-node', 'check-name', 'voice-setup', 'history', 'history-helper'].includes(c)) {
     const m = await import('../src/cli/mac.ts'), o = out(ctx)
     switch (c) {
       case 'open-whatsapp': return m.openWhatsAppMac(ctx, o, args)
@@ -63,6 +63,7 @@ export async function run(argv: string[], ctx: Ctx = makeCtx()): Promise<number>
       case 'check-name': return m.checkNameMac(ctx, o)
       case 'voice-setup': return m.voiceSetupMac(ctx, o)
       case 'history': return m.historySetupMac(ctx, o)
+      case 'history-helper': return m.historyHelperMac(ctx, o, args)
     }
   }
   out(ctx).say(`Unknown command: ${c}`)

@@ -249,7 +249,7 @@ export const HISTORY_BLOCKED_HELPER = 'WhatsApp history can\'t be read right now
 /** The helper has Full Disk Access (so no pop-up can be the cause) and still did not answer in time. */
 export const HISTORY_HELPER_SLOW = 'WhatsApp history can\'t be read right now: the history helper did not answer in time. '
   + 'No pop-up is involved (it has Full Disk Access). Replies to him still work. Try again in a minute: a stuck copy is stopped by the helper itself; '
-  + `if it repeats for several minutes, run scripts/history-helper.sh status (in ${KIT_DIR}).`
+  + `if it repeats for several minutes, run bin/cli history-helper status (in ${KIT_DIR}).`
 
 export const HISTORY_BLOCKED = 'WhatsApp history can\'t be read right now: the Mac did not let the bridge open WhatsApp\'s data in time. '
   + 'Most likely a macOS prompt "node would like to access data from other apps" is waiting on the Mac screen for Allow. '
@@ -262,7 +262,7 @@ const FDA_STEP = `at his Mac he asks Claude (the Claude app, or any Claude chat 
 
 export const HISTORY_DENIED = 'WhatsApp history can\'t be read: macOS refused wa-history-copy access to WhatsApp\'s data '
   + `(most likely "Don't Allow" was clicked on its pop-up). Fix, only he can do it on the Mac: ${FDA_STEP}. `
-  + `When he says it is done, run scripts/history-helper.sh restart (in ${KIT_DIR}) and try again. Replies to him still work. Tell him in one line.`
+  + `When he says it is done, run bin/cli history-helper restart (in ${KIT_DIR}) and try again. Replies to him still work. Tell him in one line.`
 
 export const HISTORY_NEEDS_FDA = 'WhatsApp history can\'t be read yet: the history helper is in no-pop-up mode and waits for a one-time step only he can do on the Mac: '
   + `${FDA_STEP}. `

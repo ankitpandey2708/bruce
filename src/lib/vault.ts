@@ -88,7 +88,7 @@ export type VaultFit = { ok: true } | { ok: false; why: string }
  * (its keys live there, with no fallback: gateway/vaultkey.swift), Google Chrome in /Applications.
  */
 export function vaultFits(o: { arch?: string; darwinMajor?: number; chrome?: boolean; secureEnclave?: boolean } = {}): VaultFit {
-  // Vault is macOS's own (its keys live in the Secure Enclave); on Windows saved passwords come with Bitwarden (checklist task 57)
+  // Vault is macOS's own (its keys live in the Secure Enclave); on Windows saved passwords come with Batcave (github.com/ankitpandey2708/batcave, checklist task 57)
   if (process.platform === 'win32') return { ok: false, why: 'Vault is for macOS only' }
   // Node's own build, unless this Mac is Apple silicon running an Intel Node (Rosetta: a Mac moved over from Intel)
   const a = o.arch ?? (arch() === 'arm64' || spawnSync('/usr/sbin/sysctl', ['-n', 'hw.optional.arm64'], { encoding: 'utf8', timeout: 5000 }).stdout?.trim() === '1' ? 'arm64' : arch())

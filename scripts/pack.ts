@@ -27,12 +27,47 @@ export function shipped(file: string): boolean {
 }
 
 
+/**
+ * The Mac's history helper, ready-made (src/lib/history-helper.ts): GitHub's Mac builds it for each version of its C
+ * source (.github/workflows/helper.yml) into a release tagged helper-<the source's sha256, 12 characters>. A release
+ * carries it in prebuilt/, so no Mac has to compile it (Apple's command line tools need ~19 GB free).
+ */
+export const helperTag = (sourceSha256: string) => `helper-${sourceSha256.slice(0, 12)}`
+export const HELPER_FILES = ['wa-history-copy', 'wa-history-copy.sha256', 'wa-history-copy.source-sha256'] as const
+
+/** The three files are the helper for this very source, whole: null, or what is wrong. */
+export function helperProblem(files: Record<string, Buffer>, sourceSha256: string): string | null {
+  const exe = files['wa-history-copy'], sum = files['wa-history-copy.sha256']?.toString().split(/\s+/)[0], src = files['wa-history-copy.source-sha256']?.toString().trim()
+  if (!exe || !sum || !src) return 'a file is missing'
+  if (src !== sourceSha256) return 'built from other source'
+  if (createHash('sha256').update(exe).digest('hex') !== sum) return 'does not match its checksum'
+  return null
+}
+
+/** The helper for this source into <stage>/prebuilt, from the releases place; a warning (never a stop) when there is none. */
+async function addHelper(stage: string, releases: string): Promise<string> {
+  const src = createHash('sha256').update(readFileSync(join(ROOT, 'src', 'native', 'wa-history-copy.c'))).digest('hex')
+  const files: Record<string, Buffer> = {}
+  for (const f of HELPER_FILES) {
+    try {
+      const r = await fetch(`${releases}/download/${helperTag(src)}/${f}`, { signal: AbortSignal.timeout(30_000) })
+      if (!r.ok) return `no ready-made Mac helper for this source (${helperTag(src)}: ${r.status}); Macs compile it`
+      files[f] = Buffer.from(await r.arrayBuffer())
+    } catch (e) { return `the ready-made Mac helper could not be fetched (${(e as Error).message}); Macs compile it` }
+  }
+  const bad = helperProblem(files, src)
+  if (bad) return `the ready-made Mac helper was not used: ${bad}; Macs compile it`
+  mkdirSync(join(stage, 'prebuilt'), { recursive: true })
+  for (const f of HELPER_FILES) writeFileSync(join(stage, 'prebuilt', f), files[f]!)
+  return `with the ready-made Mac helper (${helperTag(src)})`
+}
+
 /** The installers, with this product's name and where its releases are. */
 export function renderInstaller(template: string, o: { name: string; title: string; releases: string }): string {
   return template.replaceAll('@@NAME@@', o.name).replaceAll('@@TITLE@@', o.title).replaceAll('@@RELEASES@@', o.releases)
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
   const v: string = process.env.PACK_VERSION || pkg.version, name = PRODUCT.name   // PACK_VERSION: tests only (an update to try)
   const releases = process.env.PACK_RELEASES || releasesUrl()   // tests: a stand-in on this machine
@@ -51,6 +86,9 @@ function main(): void {
     cpSync(join(ROOT, f), dest)
   }
   if (v !== pkg.version) writeFileSync(join(stage, 'package.json'), JSON.stringify({ ...pkg, version: v }, null, 2) + '\n')
+  // a test build (PACK_DIRTY) goes without, unless it says where from
+  const helperFrom = process.env.PACK_HELPER_FROM || (process.env.PACK_DIRTY ? '' : releasesUrl())
+  const helper = helperFrom ? await addHelper(stage, helperFrom) : 'no Mac helper (a test build)'
   // the check: all of it loads, and its command answers (with this checkout's packages linked in for the check only;
   // an install gets its own with npm ci)
   const nm = join(stage, 'node_modules')
@@ -73,7 +111,7 @@ function main(): void {
     if (existsSync(p)) writeFileSync(join(dist, out), renderInstaller(readFileSync(p, 'utf8'), { name, title: PRODUCT.title, releases }))
   }
   rmSync(stage, { recursive: true, force: true })
-  console.log(`${file}: ${files.length} files; ${sc.stdout.trim().split('\n').at(-1)}; ${(bytes.length / 1024).toFixed(0)} KB`)
+  console.log(`${file}: ${files.length} files, ${helper}; ${sc.stdout.trim().split('\n').at(-1)}; ${(bytes.length / 1024).toFixed(0)} KB`)
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main()
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) await main()

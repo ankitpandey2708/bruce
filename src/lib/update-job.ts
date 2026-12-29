@@ -1,4 +1,4 @@
-// The hourly update job (Windows; a Mac's is written by bin/cli until zsh goes, checklist task 60): looks for a new
+// The hourly update job (both systems; kit-config writes it with the other background jobs): looks for a new
 // release at sign-in and every hour, tests it before switching, switches only while Bruce is free, goes back by itself
 // if it fails (src/cli/update.ts). The minute is picked at random once and kept (install-state.json update_minute), so
 // every computer doesn't ask at the same moment (owner, 17 Dec 2026: most Macs only took 0.10.0 ten hours late).

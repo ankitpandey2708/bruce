@@ -15,7 +15,8 @@ sid=$(printf '%s' "$in" | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([0
 if [ ! -f "$STATE/terminal/$sid" ]; then
   # nothing waiting here: only a prompt that names WhatsApp (or the product) gets the one note on how to message from here
   [ "$1" = prompt ] || exit 0
-  name=$(sed -n 's/^[[:space:]]*"name"[[:space:]]*:[[:space:]]*"\([a-z0-9-]*\)".*/\1/p' "$ROOT/product.json" 2>/dev/null | head -n 1)
+  pj=$ROOT/product.json; [ -f "$pj" ] || pj=$ROOT/package.json   # no product.json: the name is package.json's
+  name=$(sed -n 's/^[[:space:]]*"name"[[:space:]]*:[[:space:]]*"\([a-z0-9-]*\)".*/\1/p' "$pj" 2>/dev/null | head -n 1)
   printf '%s' "$in" | sed -n 's/.*"prompt"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | grep -qiE "whatsapp${name:+|$name}" || exit 0
   [ -f "$STATE/terminal/hinted-$sid" ] && exit 0
 fi

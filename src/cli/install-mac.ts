@@ -146,12 +146,12 @@ async function installHomebrew(ctx: Ctx, o: Out, fail: (code: string, a: string,
 }
 
 /** "Next, for the chat setting this up": what is still to ask the person, one question at a time. */
-function setupAsks(ctx: Ctx): string {
+async function setupAsks(ctx: Ctx): Promise<string> {
   const q: string[] = []
   if (!filesOk(ctx)) q.push('their Desktop, Documents and Downloads')
   if (!awakeOn(ctx)) q.push('keeping this Mac awake')
   if (!existsSync(WHATSAPP_APP)) q.push('getting WhatsApp for Mac, for old chats')
-  else if (!historyReadableMac(ctx)) q.push('reading their old chats')
+  else if (!(await historyReadableMac(ctx))) q.push('reading their old chats')
   if (browserInUse(ctx)) {
     const st = kit(ctx, cur(ctx, 'scripts', 'browser.ts'), ['status'], { capture: true }).stdout
     if (st.includes('"chromeLogins":true') && !st.includes('"imported":true') && !st.includes('"asked":"no"')) q.push('their Chrome logins')
@@ -328,7 +328,7 @@ export async function installMac(ctx: Ctx, _args: string[]): Promise<number> {
   await lfgScreen(ctx, o)
 
   // 7. What to do now
-  finishScreen(ctx, o, linked, why, ctx.fancy ? '' : setupAsks(ctx))
+  finishScreen(ctx, o, linked, why, ctx.fancy ? '' : await setupAsks(ctx))
   return 0
 }
 
@@ -340,7 +340,7 @@ async function historyScreen(ctx: Ctx, o: Out): Promise<void> {
     if (!ctx.fancy) o.say(`Without WhatsApp for Mac, these wait: messaging people, the morning brief, people notes, talk for me, group intro. Get it free from https://www.whatsapp.com/download (no Apple ID), link it with the phone, then: ${ctx.me} history`)
     return
   }
-  if (historyReadableMac(ctx)) { o.doneAdd(o.okLine('Old chats', 'readable')); return }
+  if (await historyReadableMac(ctx)) { o.doneAdd(o.okLine('Old chats', 'readable')); return }
   const r = await ask(ctx, o, 'Let me read your old chats?', "To find things and see who's waiting on you. One switch in Settings.",
     ['Set it up|opens Settings and shows you the file', `Skip for now|${ctx.me} history any time`], 2)
   if (r !== 1) {

@@ -66,3 +66,15 @@ test('a built release installs with the one-line installer, and a tampered one i
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test("a release takes the ready-made Mac helper only when it is this source's, whole", async () => {
+  const { helperProblem, helperTag } = await import('../scripts/pack.ts')
+  const { createHash } = await import('node:crypto')
+  const exe = Buffer.from('the helper'), sum = createHash('sha256').update(exe).digest('hex'), src = 'a'.repeat(64)
+  const files = { 'wa-history-copy': exe, 'wa-history-copy.sha256': Buffer.from(`${sum}  wa-history-copy\n`), 'wa-history-copy.source-sha256': Buffer.from(src + '\n') }
+  assert.equal(helperProblem(files, src), null)
+  assert.equal(helperProblem(files, 'b'.repeat(64)), 'built from other source')
+  assert.equal(helperProblem({ ...files, 'wa-history-copy': Buffer.from('swapped') }, src), 'does not match its checksum')
+  assert.equal(helperProblem({ 'wa-history-copy': exe }, src), 'a file is missing')
+  assert.equal(helperTag(src), 'helper-aaaaaaaaaaaa')
+})

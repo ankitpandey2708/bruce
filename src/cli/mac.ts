@@ -197,10 +197,23 @@ export async function voiceSetupMac(ctx: Ctx, o: Out): Promise<number> {
   return ready ? 0 : 1
 }
 
+/** The history helper's settings for this install (src/lib/history-helper.ts). */
+export async function helperOf(ctx: Ctx) {
+  loadConf(ctx)
+  const h = await import('../lib/history-helper.ts')
+  return { h, c: h.helperConf({ root: ctx.root, c: ctx.c, app: ctx.app, state: ctx.state, labelPrefix: ctx.labelPrefix, name: ctx.name, home: ctx.home, node: ctx.node }) }
+}
+
+/** `cli history-helper build | install | restart | status | uninstall | prebuild DIR` (was scripts/history-helper.sh). */
+export async function historyHelperMac(ctx: Ctx, o: Out, args: string[]): Promise<number> {
+  const { h, c } = await helperOf(ctx)
+  return h.helperCommand(c, args, line => o.say(line), () => kit(ctx, join(ctx.root, 'scripts', 'kit-config.ts'), ['files'], { capture: true }).status === 0)
+}
+
 /** Old chats readable: the small helper has Full Disk Access. */
-export function historyReadableMac(ctx: Ctx): boolean {
-  const r = spawnSync('/bin/zsh', [cur(ctx, 'scripts', 'history-helper.sh'), 'status'], { encoding: 'utf8' })
-  return (r.stdout ?? '').includes('Full Disk Access: ON')
+export async function historyReadableMac(ctx: Ctx): Promise<boolean> {
+  const { h, c } = await helperOf(ctx)
+  return (await h.status(c)).text.includes('Full Disk Access: ON')
 }
 
 /**
@@ -210,9 +223,11 @@ export function historyReadableMac(ctx: Ctx): boolean {
 export async function historySetupMac(ctx: Ctx, o: Out): Promise<number> {
   loadConf(ctx)
   if (ctx.sandbox) { o.warn('sandbox: System Settings is not opened and no helper is installed'); return 1 }
-  const r = spawnSync('/bin/zsh', [cur(ctx, 'scripts', 'history-helper.sh'), 'install'], { encoding: 'utf8' })
-  try { writeFileSync(ctx.logFile, (r.stdout ?? '') + (r.stderr ?? ''), { flag: 'a' }) } catch {}
-  const bin = ctx.c.HELPER_BIN || join(ctx.app, 'bin', 'wa-history-copy')
+  const { h, c: hc } = await helperOf(ctx)
+  const lines: string[] = []
+  await h.helperCommand(hc, ['install'], line => lines.push(line), () => kit(ctx, join(ctx.root, 'scripts', 'kit-config.ts'), ['files'], { capture: true }).status === 0)
+  try { writeFileSync(ctx.logFile, lines.join('\n') + '\n', { flag: 'a' }) } catch {}
+  const bin = hc.bin
   let exe = false
   try { accessSync(bin, constants.X_OK); exe = true } catch {}
   if (!exe) {
@@ -240,7 +255,7 @@ export async function historySetupMac(ctx: Ctx, o: Out): Promise<number> {
   if (ctx.fancy) { process.stdin.setRawMode?.(true); process.stdin.on('data', onKey); process.stdin.resume() }
   try {
     for (let i = 0; i < 90 && !skipped; i++) {
-      if (historyReadableMac(ctx)) return 0
+      if (await historyReadableMac(ctx)) return 0
       await sleep(2000)
     }
   } finally {
