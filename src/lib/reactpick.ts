@@ -15,6 +15,7 @@ import { type CcdState, ccdAccount, ccdEnv, ccdState } from './ccd.ts'
 import { refusedTokenPrint, tokenPrint } from './claude-blocked.ts'
 import { TOKEN_KEYCHAIN, TOKEN_KEYCHAIN_FILE } from './paths.ts'
 import { readSecret, secretRef, type SecretRef } from '../platform/secrets.ts'
+import { findProgram, joinPath } from '../platform/bins.ts'
 
 export type PickInput = { text?: string; mediaType?: string; transcript?: string }
 export type Picker = (input: PickInput) => Promise<string | null>
@@ -96,10 +97,12 @@ export const realSpawn: Spawner = (cmd, args, opts) => new Promise(resolve => {
  * CLAUDE_WA_CLAUDE_BIN; without that, the native installer's place, then the usual Homebrew/npm places.
  */
 export const CLAUDE_BIN = process.env.CLAUDE_WA_CLAUDE_BIN
-  || [join(homedir(), '.local', 'bin', 'claude'), '/opt/homebrew/bin/claude', '/usr/local/bin/claude'].find(p => existsSync(p))
+  || (process.platform === 'win32' ? findProgram('claude') : [join(homedir(), '.local', 'bin', 'claude'), '/opt/homebrew/bin/claude', '/usr/local/bin/claude'].find(p => existsSync(p)))
   || 'claude'
-const CHILD_PATH = [...new Set([dirname(CLAUDE_BIN), dirname(process.execPath), join(homedir(), '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'])]
-  .filter(d => d && d !== '.').join(':')
+// Windows keeps the PATH it has (its system folders are not the Mac's) after claude's and node's own folders
+const CHILD_PATH = joinPath(process.platform === 'win32'
+  ? [dirname(CLAUDE_BIN), dirname(process.execPath), ...(process.env.PATH ?? '').split(';')]
+  : [dirname(CLAUDE_BIN), dirname(process.execPath), join(homedir(), '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'])
 
 /** A bare one-shot Haiku call: no tools, no settings, no saved session. */
 export function haikuArgs(systemPrompt: string): string[] {

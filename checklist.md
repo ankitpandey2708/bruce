@@ -48,7 +48,7 @@ Work happens on `main`. No design or plan documents: this file is the record of 
 20. [x] `keepAwake.ts`: `caffeinate -s -w` on macOS; on Windows a hidden PowerShell holding `SetThreadExecutionState(ES_CONTINUOUS|ES_SYSTEM_REQUIRED)` until the bridge ends (tested: it ends with its owner). Windows difference: it also holds on battery (caffeinate `-s` only on AC)
 21. [x] `presence.ts`: at the computer = this session on the console, not locked (no LogonUI), input within 5 min (`GetLastInputInfo`); boot time from `Win32_OperatingSystem`; `atMac` and `bootTime` in `src/lib/mac.ts` use it
 22. [x] `notify.ts`: osascript / Windows toast (PowerShell app id; title and text via environment, never in the script); `notifyMac` uses it
-23. [ ] `bins.ts`: find node/claude/tmux/whisper/ffmpeg (`src/lib/paths.ts` `findBin`, `src/lib/reactpick.ts` CLAUDE_BIN, `scripts/kit-config.ts` `which`/`detect`); `.exe`/`.cmd`, `path.delimiter`
+23. [x] `bins.ts`: `findProgram` (macOS: ~/.local/bin, Homebrew, PATH; Windows: ~/.local/bin, npm, scoop, winget, Node, PATH, as .exe/.cmd/.bat), npm `.cmd` wrappers followed to the `.exe` they start (node cannot start a `.cmd` without a shell), `joinPath` with the right separator; used by `findBin`, `CLAUDE_BIN` and the child PATH, `which` and `servicePath` in setup, codex
 24. [ ] `device.ts`: "Mac"/"PC" wording, OS version, minimum version (`sw_vers` uses)
 25. [ ] `net`: replace `scutil -r` in `scripts/signals.ts` with a DNS lookup and TCP connect
 

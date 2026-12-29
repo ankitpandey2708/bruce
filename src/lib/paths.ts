@@ -4,6 +4,7 @@
 // Homebrew places. An environment variable always wins (the tests and the stand-in runs use them).
 
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { findProgram } from '../platform/bins.ts'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -63,6 +64,7 @@ export const TMUX_NAME = process.env.CLAUDE_WA_TMUX_NAME || CONFIG.CLAUDE_WA_TMU
 export function findBin(name: string, envVar: string, extra: string[] = []): string {
   const set = process.env[envVar]
   if (set) return set
+  if (process.platform === 'win32') return [...extra].find(p => existsSync(p)) ?? (findProgram(name) || name)
   return [...extra, `/opt/homebrew/bin/${name}`, `/usr/local/bin/${name}`].find(p => existsSync(p)) ?? name
 }
 

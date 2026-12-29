@@ -24,6 +24,7 @@ import { type Feature, type KitSettings, isOn, readSettings, renderRules, writeS
 import { CONFIG_FILE_PATH, isMain } from '../src/lib/paths.ts'
 import { peopleJob, peopleLabel } from '../src/lib/people-job.ts'
 import { launchdPlist, serviceFileNames, serviceFiles, type ServiceJob } from '../src/platform/services.ts'
+import { findProgram, joinPath } from '../src/platform/bins.ts'
 import { addonsDirFor, loadAddons, rulesSection, syncSkills } from '../src/lib/addons.ts'
 import { addCodeRules, addHooks, guard, hasCodeRules, hasHooks, removeCodeRules, removeHooks } from '../src/lib/claude-hooks.ts'
 import { installSkill, removeSkill, renderSkill, skillNames, skillPath } from '../src/lib/claude-skill.ts'
@@ -90,6 +91,7 @@ const KEYS: (keyof KitConfig)[] = ['KIT_DIR', 'CLAUDE_WA_STATE', 'CLAUDE_WA_PORT
 
 /** `command -v name` in a login-like PATH (Homebrew on Apple silicon and Intel, the native claude installer). */
 export function which(name: string, home = homedir()): string {
+  if (process.platform === 'win32') return findProgram(name, { home })
   const path = [join(home, '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin', process.env.PATH ?? '', '/usr/bin', '/bin'].join(':')
   try {
     return execFileSync('/bin/sh', ['-c', `command -v ${name}`], { encoding: 'utf8', env: { ...process.env, PATH: path } }).trim()
@@ -212,6 +214,8 @@ export const browserOn = (c: KitConfig, s?: KitSettings): boolean => c.BROWSER !
 /** The PATH every service gets: the programs setup found first, then the system. */
 export function servicePath(c: KitConfig): string {
   const dirs = [c.NODE_BIN, c.CLAUDE_BIN, c.TMUX_BIN, c.WHISPER_BIN, c.FFMPEG_BIN].filter(Boolean).map(p => dirname(p))
+  // Windows: the PATH setup ran with (its system folders, PowerShell's among them) after the programs' own folders
+  if (process.platform === 'win32') return joinPath([...dirs, ...(process.env.PATH ?? '').split(';')], 'win32')
   return [...new Set([...dirs, '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'])].join(':')
 }
 
