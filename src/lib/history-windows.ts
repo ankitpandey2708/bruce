@@ -11,9 +11,40 @@
 import { DatabaseSync } from 'node:sqlite'
 import { createHash } from 'node:crypto'
 import { rmSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
 import type { Copier } from './history.ts'
 
 export const WA_DEBUG_PORT = 9250
+
+export const POLICY_KEY = 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments'
+export const POLICY_NAME = 'WhatsApp.Root.exe'
+export const POLICY_VALUE = `--remote-debugging-port=${WA_DEBUG_PORT} --remote-allow-origins=http://127.0.0.1:${WA_DEBUG_PORT}`
+
+const ps = (command: string): { status: number; out: string } => {
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], { encoding: 'utf8', windowsHide: true, timeout: 120_000 })
+  return { status: r.status ?? 1, out: (r.stdout ?? '').trim() }
+}
+
+/** WhatsApp for Windows's package family name (from the Microsoft Store), or null when it is not installed. */
+export function whatsAppPackage(): string | null {
+  const r = ps("(Get-AppxPackage -Name '5319275A.WhatsAppDesktop' | Select-Object -First 1).PackageFamilyName")
+  return r.status === 0 && r.out ? r.out : null
+}
+
+/** The policy value as it stands (null = not set). reg.exe: quick enough to ask often. */
+export function policyValue(): string | null {
+  const r = spawnSync('reg.exe', ['query', POLICY_KEY.replace(/^HKLM:\\/, 'HKLM\\'), '/v', POLICY_NAME], { encoding: 'utf8', windowsHide: true, timeout: 10_000 })
+  const m = r.status === 0 ? /REG_SZ\s+(.+?)\s*$/m.exec(r.stdout ?? '') : null
+  return m ? m[1]! : null
+}
+
+/** Does WhatsApp's page answer on its debugging port? */
+export async function appAnswers(port = WA_DEBUG_PORT): Promise<boolean> {
+  try {
+    const list = await (await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(3000) })).json() as { type: string; url: string }[]
+    return list.some(t => t.type === 'page' && t.url.startsWith('https://web.whatsapp.com'))
+  } catch { return false }
+}
 const APPLE_EPOCH = 978307200
 
 export type AppExport = {
@@ -110,7 +141,7 @@ export function writeChatStorage(exp: AppExport, file: string): void {
   } finally { db.close() }
 }
 
-export const APP_NOT_OPEN = 'WhatsApp for Windows is not open, or its old-chats switch is off'
+export const APP_NOT_OPEN = 'WhatsApp for Windows is not open on the PC (old chats are read through it). He opens WhatsApp on his PC, then it works. Replies to him still work. Tell him in one line'
 
 /** A history copier (src/lib/history.ts) that builds the database from an export; same export as last time = unchanged. */
 export const exportCopier = (read: () => Promise<AppExport>): Copier => async (_src, tmp, prevStamp) => {

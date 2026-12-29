@@ -8713,8 +8713,13 @@ async function main(): Promise<void> {
   let allOn: AllOn | null = null
   try { allOn = allOnDue(STATE_DIR) } catch (e) { log('all_on_failed', { error: String((e as Error).message).slice(0, 200) }) }
   const settings = readSettings(STATE_DIR)
+  // Windows: old chats are read through WhatsApp for Windows (src/lib/history-windows.ts); the Mac's helper is not there
+  const winHistory = process.platform === 'win32' ? await import('./lib/history-windows.ts') : null
   const history = new History({
-    workDir: join(STATE_DIR, 'history-copy'), helperSocket: join(STATE_DIR, 'history-helper.sock'), onEvent: log, requireHelper: true,
+    workDir: join(STATE_DIR, 'history-copy'), onEvent: log,
+    ...(winHistory
+      ? { copier: winHistory.exportCopier(() => winHistory.appExport()), copyTimeoutMs: 90_000 }
+      : { helperSocket: join(STATE_DIR, 'history-helper.sock'), requireHelper: true }),
     transcribe: isOn(settings, 'voice') ? transcribe : async () => null,
   })
   // Every Claude call of the bridge (reactions, the quick talker) uses the token from `claude setup-token`
@@ -8771,7 +8776,7 @@ async function main(): Promise<void> {
     typeIntoTab: (pid, text, label) => typeIntoTabImpl(pid, text, label),
     // Bruce's own A2A address, only while the part (Agent-to-agent) is on: 127.0.0.1, the bridge's port + 2, its own token
     a2aGateway: gatewayDeps(settings, STATE_DIR, DEFAULT_PORT),
-    historyReady: () => existsSync(join(STATE_DIR, 'history-helper.sock')),
+    historyReady: winHistory ? winReady(winHistory.policyValue, winHistory.POLICY_VALUE) : () => existsSync(join(STATE_DIR, 'history-helper.sock')),
     // the phone alert's test push: only a real install reaches ntfy (a stand-in or a test never posts anywhere)
     phoneAlertFetch: STANDIN || process.env.CLAUDE_WA_NO_CONFIG ? null : fetch,
     // tell the Bruce team: only a real install asks and sends (a stand-in or a test never reaches the makers)
@@ -8806,7 +8811,7 @@ async function main(): Promise<void> {
     notifyMac: standinSock ? undefined : notifyMac,
     onStopRequest: () => stopSelf(),
     voiceReady: () => voiceReady(STATE_DIR),
-    hasWhatsAppApp: () => existsSync(WHATSAPP_APP),
+    hasWhatsAppApp: winHistory ? once(() => winHistory.whatsAppPackage() != null) : () => existsSync(WHATSAPP_APP),
     keepAwake,
     selfPrefix: process.env.CLAUDE_WA_PREFIX ?? settings.replyPrefix,
     // an answer the session left in its terminal still reaches her (src/lib/lost-reply.ts): its chat files, its turns
@@ -8845,3 +8850,14 @@ if (isMain(import.meta.url)) {
 }
 
 export { tsOf }
+
+/** Windows: old chats are readable once WhatsApp's old-chats value is set (src/cli/history-win.ts); asked at most once a minute. */
+function winReady(read: () => string | null, want: string): () => boolean {
+  let at = 0, ok = false
+  return () => { if (Date.now() - at > 60_000) { at = Date.now(); ok = read() === want } return ok }
+}
+/** Asked once, then kept: is WhatsApp for Windows installed (re-checked when the bridge starts again). */
+function once(f: () => boolean): () => boolean {
+  let v: boolean | undefined
+  return () => (v ??= f())
+}

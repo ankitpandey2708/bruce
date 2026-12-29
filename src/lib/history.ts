@@ -21,6 +21,8 @@ export const DEFAULT_CHATSTORAGE = join(
   homedir(), 'Library/Group Containers/group.net.whatsapp.WhatsApp.shared/ChatStorage.sqlite',
 )
 const APPLE_EPOCH = 978307200
+/** where WhatsApp's copy of his chats is, in words (Windows: the WhatsApp app on the PC) */
+const WA_HERE = process.platform === 'win32' ? 'WhatsApp on this PC' : 'WhatsApp on this Mac'
 // 0 = person, 1 = group, 4 = community; 2 broadcast lists, 3 status, 5 channels are excluded.
 const CHAT_TYPES = '(0,1,4)'
 
@@ -268,9 +270,9 @@ export const HISTORY_NEEDS_FDA = 'WhatsApp history can\'t be read yet: the histo
   + 'Replies to him still work. Tell him in one line.'
 
 export const HISTORY_NEEDS_HELPER = process.platform === 'win32'
-  // Windows: old chats come through WhatsApp for Windows (checklist task 54); until then there is nothing to set up
-  ? 'WhatsApp history can\'t be read on Windows yet. '
-    + 'Nothing for him to install or set up now. Replies to him still work. Tell him in one line.'
+  // Windows: old chats come through WhatsApp for Windows (src/lib/history-windows.ts); its one step is `history`
+  ? 'WhatsApp history can\'t be read yet: old chats need one yes on his PC. '
+    + `At his PC he asks Claude "turn on ${PRODUCT.title}'s old chats" (or runs ${CLI()} history). Replies to him still work. Tell him in one line.`
   : 'WhatsApp history can\'t be read: the history helper is not installed on this Mac '
   + '(nothing else may open WhatsApp\'s data: that would put a macOS pop-up on his screen). '
   + `He sets it up at his Mac: he asks Claude there "turn on ${PRODUCT.title}'s old chats" (it needs WhatsApp for Mac; Claude gets it if missing). Replies to him still work. Tell him in one line.`
@@ -527,7 +529,7 @@ export class History {
     if (!rows.length) rows = (db.prepare(`${sql} AND ZPARTNERNAME = 'You'`).all() as any[]).filter(r => /^[\w.-]+@(s\.whatsapp\.net|lid)$/.test(r.jid ?? ''))
     if (rows.length !== 1) {
       throw new HistoryError(jids.length
-        ? 'His own "Message yourself" chat is not in WhatsApp on this Mac yet (it appears there once he has written in it from any device). Use list_chats if you need another chat.'
+        ? `His own "Message yourself" chat is not in ${WA_HERE} yet (it appears there once he has written in it from any device). Use list_chats if you need another chat.`
         : 'His own chat is not known yet: WhatsApp is not connected. Try again in a minute.')
     }
     const r = rows[0]
@@ -756,7 +758,7 @@ export class History {
     if (!kind) throw new HistoryError(`${msgRef} has no photo, video, voice note or document`)
     const rel = String(r.path ?? '')
     // `fetch: false` (a forward being put up): only what WhatsApp on this Mac has, never a download before his yes
-    if (!rel && o.fetch === false) throw new HistoryError(`WhatsApp on this Mac never downloaded the ${kind} of ${msgRef}`)
+    if (!rel && o.fetch === false) throw new HistoryError(`${WA_HERE} never downloaded the ${kind} of ${msgRef}`)
     const path = rel ? await this.copyFromMac(rel, kind, msgRef, pk, o.fetch !== false) : await this.fetchMissing(pk, kind, msgRef)
     const out: MediaResult = { ref: `m${pk}`, kind, path }
     if (r.title) out.title = String(r.title)
@@ -774,7 +776,7 @@ export class History {
         }
         const t = await run
         if (t) out.transcript = t
-        else out.transcriptError = 'could not transcribe it on this Mac'
+        else out.transcriptError = `could not transcribe it on this ${process.platform === 'win32' ? 'PC' : 'Mac'}`
       }
     }
     return out
@@ -817,8 +819,8 @@ export class History {
   }
 
   private async fetchMissingOnce(pk: number, kind: string, msgRef: string): Promise<string> {
-    const notHere = `WhatsApp on this Mac never downloaded the ${kind} of ${msgRef}`
-    const later = 'He can open that chat in WhatsApp on the Mac and tap the file; then try again.'
+    const notHere = `${WA_HERE} never downloaded the ${kind} of ${msgRef}`
+    const later = `He can open that chat in ${WA_HERE} and tap the file; then try again.`
     if (this.hasKeyExpr === '0') throw new HistoryError(`${notHere} (it keeps only files that were opened or auto-downloaded). ${later}`)
     const r = this.open().prepare(`
       SELECT m.ZSTANZAID id, m.ZISFROMME fromMe, s.ZCONTACTJID jid, s.ZSESSIONTYPE t, gm.ZMEMBERJID participant,
@@ -859,7 +861,7 @@ export class History {
       const why = (/^Failed to fetch stream/i.test(msg) || !msg) && status ? `WhatsApp's server answered ${status}` : msg.slice(0, 160)
       this.onEvent('media_fetch_failed', { ref: msgRef, error: why })
       throw new HistoryError(`${notHere}, and downloading it from WhatsApp failed (${why || 'no answer'}). `
-        + 'If the sender\'s phone no longer has it, it is gone; otherwise he can open that chat in WhatsApp on the Mac and tap the file.')
+        + `If the sender's phone no longer has it, it is gone; otherwise he can open that chat in ${WA_HERE} and tap the file.`)
     }
     if (buf.length > MAX_FETCH_BYTES) throw new HistoryError(`The ${kind} of ${msgRef} is too big to fetch (over 100 MB)`)
     const got = createHash('sha256').update(buf).digest('base64')

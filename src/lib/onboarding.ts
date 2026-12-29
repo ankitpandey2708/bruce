@@ -49,7 +49,7 @@ export function welcomeMessages(name: string | null, s: KitSettings, o: { histor
       // here. Said whenever the switch is on, also while old chats are still off (setup from the Claude app turns them
       // on after this welcome): then it says the read waits for them.
       // Windows has no old chats yet (checklist task 54), so people notes can't start: not said till they can
-      + (s.features.people && o.first !== false && process.platform !== 'win32' ? `\n\n${PEOPLE_WELCOME(isOn(s, 'people') && o.historyReady !== false)}` : ''),
+      + (s.features.people && o.first !== false ? `\n\n${PEOPLE_WELCOME(isOn(s, 'people') && o.historyReady !== false)}` : ''),
   ]
 }
 
@@ -93,7 +93,9 @@ export function settingsText(s: KitSettings, briefAt?: string, o: { historyReady
  * (`whatsappApp` false) that comes first; `undefined` = not known.
  */
 export const OLD_CHATS_STEP = (whatsappApp?: boolean, subject = 'It'): string => process.platform === 'win32'
-  ? `${subject} isn't on Windows yet.`
+  ? whatsappApp === false
+    ? `${subject} needs WhatsApp for Windows on your PC first (free, Microsoft Store). At your PC, ask Claude: turn on ${PRODUCT.title}'s old chats.`
+    : `${subject} needs one yes on your PC first. At your PC, ask Claude: turn on ${PRODUCT.title}'s old chats.`
   : whatsappApp === false
   ? `${subject} needs WhatsApp for Mac on your laptop first (free, from WhatsApp). At your Mac, ask Claude: turn on ${PRODUCT.title}'s old chats.`
   : `${subject} needs one switch on your laptop first. At your Mac, ask Claude: turn on ${PRODUCT.title}'s old chats.`

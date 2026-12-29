@@ -60,7 +60,14 @@ export async function status(ctx: Ctx): Promise<number> {
   const spell = readf(join(ctx.state, 'claude-blocked.json')) ?? ''
   if (spell.includes('"kind":"limit"')) o.warn("Claude can't answer: the Claude plan's usage limit", 'it answers again when the limit resets')
   else if (/"kind":"(login|account)"/.test(spell)) o.warn("Claude can't answer: it needs you to sign in again", `claude auth login, then: ${meFull(ctx)} claude-check`)
-  if (ctx.win) o.skip('Old chats', 'not on Windows yet')
+  if (ctx.win) {
+    const h = await import('../lib/history-windows.ts')
+    if (h.policyValue() === h.POLICY_VALUE) {
+      if (await h.appAnswers()) o.ok('Old chats', 'read through WhatsApp for Windows')
+      else o.skip('Old chats', 'on; read while WhatsApp is open on this PC')
+    } else if (!h.whatsAppPackage()) o.skip('Old chats', `need WhatsApp for Windows first (free, Microsoft Store), then ${ctx.me} history`)
+    else o.skip('Old chats', `${ctx.me} history`)
+  }
   else {
     const fda = spawnSync('zsh', [cur(ctx, 'scripts', 'history-helper.sh'), 'status'], { encoding: 'utf8' }).stdout?.split('\n')[0] ?? ''
     if (fda.includes('Full Disk Access: ON')) o.ok('Old chats', 'readable')
@@ -255,6 +262,8 @@ export async function uninstall(ctx: Ctx, args: string[]): Promise<number> {
   for (const j of ['update', 'session', 'bridge', 'history', 'people', 'browser']) await ensureUnloaded(label(ctx, j))
   spawnSync(tmuxBin(ctx), ['kill-session', '-t', `=${ctx.tmuxName}`], { stdio: 'ignore', windowsHide: true, timeout: 15_000 })
   o.ok('background services removed')
+  // Windows: WhatsApp's old-chats setting (its debugging port) goes too; Windows asks for the yes
+  if (ctx.win) (await import('./history-win.ts')).historyOff(ctx, o)
   // 3. the two Claude Code hooks, the rules for Bruce's code and the skill: only ours, the rest stays as it was
   const kc = (w: string) => kit(ctx, cur(ctx, 'scripts', 'kit-config.ts'), [w], { capture: true, log: true }).stdout
   const hk = kc('unhook')

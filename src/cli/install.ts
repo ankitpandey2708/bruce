@@ -118,7 +118,11 @@ export async function install(ctx: Ctx, _args: string[]): Promise<number> {
     else if (why === 'refused') o.doneAdd(o.skipLine('WhatsApp turned the link down', `${ctx.me} link tries again`))
     else o.doneAdd(o.skipLine('WhatsApp not linked yet', `${ctx.me} link when you have your phone`))
   }
-  o.doneAdd(o.skipLine('Old chats', 'not on Windows yet'))
+  {
+    const h = await import('../lib/history-windows.ts')
+    if (h.policyValue() === h.POLICY_VALUE) o.doneAdd(o.okLine('Old chats', 'read through WhatsApp for Windows'))
+    else o.doneAdd(o.skipLine('Old chats', `one yes on this PC: ${ctx.me} history`))
+  }
 
   // 4. Start it
   o.clear(); o.header()

@@ -80,7 +80,12 @@ This list is from the last time a part changed. `{{CLI}} settings` is the live a
 These wait for the person (a code to scan, a switch to flip), longer than one command may run. Start them in the background, then read the log every 15 seconds:
 - Repair: `nohup {{CLI}} repair > "${TMPDIR:-/tmp}/{{NAME}}-fix.log" 2>&1 &`
 - Link WhatsApp again: `nohup {{CLI}} link > "${TMPDIR:-/tmp}/{{NAME}}-fix.log" 2>&1 &`. A page with the code opens in their browser. Say: "On your phone, open WhatsApp > Linked devices > Link a device (iPhone: in Settings; Android: in the ⋮ menu). Point the phone at the code. If it says it can't link more devices, log out an old one there first."
+<!-- os: mac -->
 - Let it read old chats ("turn on {{TITLE}}'s old chats"): read {{SETUP}} whole and do its step 9 (it gets WhatsApp for Mac first if it is missing).
+<!-- /os -->
+<!-- os: windows -->
+- Let it read old chats ("turn on {{TITLE}}'s old chats"): they are read through WhatsApp for Windows. If it is missing, say: "Get WhatsApp from the Microsoft Store (free), link it to your phone, then ask me again." Otherwise say: "Windows will ask for a yes (administrator), and WhatsApp restarts once.", then `{{CLI}} history` (it waits for that yes). While WhatsApp is open, other programs on this PC could read it the same way: say so if they ask what it changes.
+<!-- /os -->
 <!-- os: mac -->
 - Its Claude sign-in ("fix {{TITLE}}'s sign-in", after WhatsApp told them Claude needs them to sign in again): do the section "Fix Bruce's sign-in" of {{SETUP}}.
 <!-- /os -->

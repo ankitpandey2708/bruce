@@ -31,12 +31,13 @@ test('the shipped rules render on Windows with no Apple-only line and no "Mac" l
   assert.match(forOs(t, 'darwin'), /DEVELOPER_DIR/)
 })
 
-test('the welcome on Windows: no people notes before old chats exist there, and nothing about sign-ins', { skip: process.platform !== 'win32' }, async () => {
+test('the welcome on Windows: people notes wait for old chats, nothing about sign-ins, and the old-chats step is the PC\'s', { skip: process.platform !== 'win32' }, async () => {
   const { welcomeMessages, OLD_CHATS_STEP } = await import('../src/lib/onboarding.ts')
   const { DEFAULTS } = await import('../src/lib/features.ts')
   const s = structuredClone(DEFAULTS); s.features.people = true
-  const m = welcomeMessages('Sam', s, { first: true }).join('\n')
-  assert.ok(!m.includes('People notes are on'))
-  assert.ok(!/sign-in|claude-token/i.test(m))
-  assert.equal(OLD_CHATS_STEP(false, 'Old chats'), "Old chats isn't on Windows yet.")
+  const m = welcomeMessages('Sam', s, { first: true, historyReady: false }).join('\n')
+  assert.match(m, /People notes are on\. Once I can read your old chats/)
+  assert.ok(!/sign-in|claude-token|Mac/i.test(m))
+  assert.match(OLD_CHATS_STEP(false, 'Old chats'), /^Old chats needs WhatsApp for Windows on your PC first/)
+  assert.match(OLD_CHATS_STEP(true, 'Old chats'), /^Old chats needs one yes on your PC first\. At your PC, ask Claude: turn on .+'s old chats\.$/)
 })
