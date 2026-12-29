@@ -45,6 +45,9 @@ export async function run(argv: string[], ctx: Ctx = makeCtx()): Promise<number>
     case 'version': case '--version': case '-v': out(ctx).say(`${ctx.title} ${ctx.version}`); return 0
     case 'help': case '--help': case '-h': cmd.help(ctx); return 0
   }
+  // updates in TypeScript (src/cli/update.ts); a Mac keeps bin/cli's own until zsh goes (checklist task 60)
+  if (ctx.win && c === 'update') return (await import('../src/cli/update.ts')).update(ctx, out(ctx), args)
+  if (ctx.win && c === 'rollback') return (await import('../src/cli/update.ts')).rollback(ctx, out(ctx))
   if (ZSH_ONLY.includes(c)) {
     if (!ctx.win) return zsh(ctx, [c, ...args])
     out(ctx).say(`${ctx.name} ${c} is not on Windows yet.`)

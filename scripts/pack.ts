@@ -41,7 +41,7 @@ export function renderInstaller(template: string, o: { name: string; title: stri
 
 function main(): void {
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
-  const v: string = pkg.version, name = PRODUCT.name
+  const v: string = process.env.PACK_VERSION || pkg.version, name = PRODUCT.name   // PACK_VERSION: tests only (an update to try)
   const releases = process.env.PACK_RELEASES || releasesUrl()   // tests: a stand-in on this machine
   if (!releases) throw new Error('no releases location (product.ts releasesUrl)')
   const dist = process.env.PACK_OUT || join(ROOT, 'dist'), top = `${name}-${v}`, stage = join(dist, top)
@@ -49,7 +49,9 @@ function main(): void {
   // only what git keeps, as committed (a file being edited is not released by accident)
   const dirty = execFileSync('git', ['status', '--porcelain'], { cwd: ROOT, encoding: 'utf8' }).trim()
   if (dirty && !process.env.PACK_DIRTY) throw new Error(`uncommitted changes; commit first:\n${dirty}`)
-  const files = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter(Boolean).filter(shipped)
+  // a test build of work in progress (PACK_DIRTY) takes the new files too; a release has none (checked above)
+  const listed = execFileSync('git', ['ls-files', '-z', ...(process.env.PACK_DIRTY ? ['--cached', '--others', '--exclude-standard'] : [])], { cwd: ROOT, encoding: 'utf8' })
+  const files = [...new Set(listed.split('\0').filter(Boolean))].filter(shipped).filter(f => existsSync(join(ROOT, f)))
   let built = 0
   for (const f of files) {
     const dest = join(stage, f)
@@ -57,6 +59,7 @@ function main(): void {
     if (f.endsWith('.ts')) { writeFileSync(dest, build(readFileSync(join(ROOT, f), 'utf8'), f)); built++ }
     else cpSync(join(ROOT, f), dest)
   }
+  if (v !== pkg.version) writeFileSync(join(stage, 'package.json'), JSON.stringify({ ...pkg, version: v }, null, 2) + '\n')
   // the check: all of it loads, and its command answers (with this checkout's packages linked in for the check only;
   // an install gets its own with npm ci)
   const nm = join(stage, 'node_modules')

@@ -173,25 +173,28 @@ function findIn(dir: string, name: string): string {
   return ''
 }
 
-/** This version's packages (tried twice: one network hiccup must not cost a release). npm runs through node: no shell. */
-function prepareVersion(ctx: Ctx): boolean {
-  if (existsSync(join(ctx.root, 'node_modules', '@whiskeysockets', 'baileys'))) return true
+/** A version's packages (tried twice: one network hiccup must not cost a release). npm runs through node: no shell. */
+export function prepareVersion(ctx: Ctx, dir = ctx.root): boolean {
+  if (existsSync(join(dir, 'node_modules', '@whiskeysockets', 'baileys'))) return true
   const prep = ctx.env[`${ctx.up}_PREPARE_CMD`]
-  if (prep) return spawnSync(prep, { cwd: ctx.root, shell: true, stdio: 'ignore' }).status === 0
-  const npm = join(dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js')
+  if (prep) return spawnSync(prep, { cwd: dir, shell: true, stdio: 'ignore' }).status === 0
+  // npm beside this node (Windows: node_modules\npm; a Mac's nodejs.org node: lib/node_modules/npm)
+  const npm = [join(dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'), join(dirname(process.execPath), '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js')].find(p => existsSync(p))
+  if (!npm) return false
   for (let i = 0; i < 2; i++) {
-    if (spawnSync(process.execPath, [npm, 'ci', '--omit=dev', '--no-audit', '--no-fund', '--loglevel=error'], { cwd: ctx.root, stdio: 'ignore', windowsHide: true }).status === 0) return true
+    if (spawnSync(process.execPath, [npm, 'ci', '--omit=dev', '--no-audit', '--no-fund', '--loglevel=error'], { cwd: dir, stdio: 'ignore', windowsHide: true }).status === 0) return true
   }
   return false
 }
 
-/** This PC's settings, kept across versions in APP\config.env, then the files made from them. */
-function writeConfig(ctx: Ctx, tmux: string): boolean {
+/** This computer's settings, kept across versions in APP/config.env, then the files made from them. */
+export function writeConfig(ctx: Ctx, tmux: string): boolean {
   const extra: string[] = []
   if (ctx.standin) extra.push('--standin', '1')
   if (ctx.browserVar) extra.push('--browser', ctx.browserVar)
   if (!/^CLAUDE_CONFIG_DIR=/m.test(existsSync(ctx.conf) ? readFileSync(ctx.conf, 'utf8') : '')) extra.push('--claude-config', ctx.env.CLAUDE_CONFIG_DIR || join(ctx.home, '.claude'))
-  const env = { ...ctx.env, CLAUDE_WA_CONFIG: ctx.conf, PATH: joinPath([dirname(tmux), ...(ctx.env.PATH ?? '').split(';')], 'win32') }
+  const sep = ctx.win ? ';' : ':'
+  const env = { ...ctx.env, CLAUDE_WA_CONFIG: ctx.conf, PATH: joinPath([dirname(tmux), ...(ctx.env.PATH ?? '').split(sep)], ctx.platform) }
   const kc = cur(ctx, 'scripts', 'kit-config.ts')
   const run = (args: string[]) => spawnSync(ctx.node, [kc, ...args], { env, stdio: 'ignore', windowsHide: true }).status === 0
   return run(['write', '--kit', join(ctx.app, 'current'), '--app-dir', ctx.app, '--state', ctx.state, '--port', ctx.port, '--tmux', ctx.tmuxName, '--label-prefix', ctx.labelPrefix, ...extra])
