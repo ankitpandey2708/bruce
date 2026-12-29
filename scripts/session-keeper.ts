@@ -79,6 +79,21 @@ export function sessionCommand(o: { node: string; kit: string; home: string; use
   return [`env -i HOME=${q(o.home)} USER=${q(o.user)} LOGNAME=${q(o.user)} SHELL=/bin/zsh TERM=xterm-256color LANG=en_US.UTF-8 PATH=${q(o.path)}${o.config ? ` CLAUDE_WA_CONFIG=${q(o.config)}` : ''} ${q(o.node)} ${q(script)} --keeper`]
 }
 
+/** Bruce's settings a session reads at start: on Windows given to it with tmux's -e (blank when the keeper has none). */
+const SESSION_KEYS = ['CLAUDE_WA_CONFIG', 'CLAUDE_WA_STATE', 'CLAUDE_WA_PORT', 'CLAUDE_WA_TMUX_NAME', 'CLAUDE_WA_APP_DIR', 'CLAUDE_WA_HOME', 'CLAUDE_WA_STANDIN', 'CLAUDE_WA_NO_CONFIG', 'TMUX_BIN']
+
+/**
+ * Windows: a new psmux session takes the psmux server's environment, which another install on this PC (the person's
+ * real Bruce, beside a test or a sandbox) may have started: its settings would come through, and this session would
+ * talk to that Bruce (29 Dec 2026). So the keeper's own settings go with the session, and the others are blanked.
+ * A Mac starts it with env -i and its config (sessionCommand): nothing to add.
+ */
+export function sessionEnvArgs(env: NodeJS.ProcessEnv, platform: NodeJS.Platform = process.platform): string[] {
+  if (platform !== 'win32') return []
+  const keys = new Set([...SESSION_KEYS, ...Object.keys(env).filter(k => k.startsWith('CLAUDE_WA_'))])
+  return [...keys].flatMap(k => ['-e', `${k}=${env[k] ?? ''}`])
+}
+
 let consentNoted = 0
 async function startSession(): Promise<void> {
   if (!existsSync(CONSENT)) {
@@ -90,7 +105,7 @@ async function startSession(): Promise<void> {
   say(`starting session (${conf})`)
   // the config the keeper was given (a setting elsewhere than beside the code) goes with the clean environment too
   const cmd = sessionCommand({ node: NODE, kit: KIT_DIR, home: process.env.HOME || homedir(), user: USER, path: process.env.PATH ?? '', config: process.env.CLAUDE_WA_CONFIG })
-  tmux(['new-session', '-d', '-s', NAME, '-x', '220', '-y', '60', '-c', HOME_DIR, ...(WIN ? ['--', ...cmd] : cmd)])
+  tmux(['new-session', '-d', '-s', NAME, '-x', '220', '-y', '60', '-c', HOME_DIR, ...sessionEnvArgs(process.env), ...(WIN ? ['--', ...cmd] : cmd)])
   let trusted = false, accepted = false, confirmed = false
   // two minutes: run-session checks her Claude account's apps (up to 25 s) and asks ccd before claude starts
   for (let i = 1; i <= 120; i++) {

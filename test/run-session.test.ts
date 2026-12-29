@@ -50,3 +50,16 @@ test('the keeper starts run-session in tmux with a clean environment on macOS, a
   const win = sessionCommand({ node: 'C:\\node.exe', kit: 'C:\\k', home: '', user: '', path: '', platform: 'win32' })
   assert.deepEqual(win.map(s => s.replace(/\\/g, '/')), ['C:/node.exe', 'C:/k/scripts/run-session.ts', '--keeper'])
 })
+
+test('Windows: the session gets this keeper\'s own settings, never those of another install sharing the psmux server', async () => {
+  const { sessionEnvArgs } = await import('../scripts/session-keeper.ts')
+  const args = sessionEnvArgs({ CLAUDE_WA_CONFIG: 'C:\\t\\config.env', CLAUDE_WA_PORT: '46000', TMUX_BIN: 'C:\\psmux\\tmux.exe', PATH: 'x' }, 'win32')
+  const pairs = args.filter((_, i) => i % 2 === 1)
+  assert.ok(args.filter((_, i) => i % 2 === 0).every(a => a === '-e'))
+  assert.ok(pairs.includes('CLAUDE_WA_CONFIG=C:\\t\\config.env'))
+  assert.ok(pairs.includes('CLAUDE_WA_PORT=46000'))
+  assert.ok(pairs.includes('TMUX_BIN=C:\\psmux\\tmux.exe'))
+  assert.ok(pairs.includes('CLAUDE_WA_STATE='), 'one the keeper does not have is blanked, so the server\'s cannot come through')
+  assert.ok(!pairs.some(p => p.startsWith('PATH=')))
+  assert.deepEqual(sessionEnvArgs({ CLAUDE_WA_CONFIG: '/c' }, 'darwin'), [], 'a Mac starts it with env -i and its config')
+})
