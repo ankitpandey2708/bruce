@@ -264,7 +264,9 @@ export function jobFor(component: 'bridge' | 'session' | 'history' | 'browser', 
     delete env.CLAUDE_WA_SERVICE
     return { label, note: "Bruce's own browser: hidden Chrome for Testing with its own profile; his logins copied only on his yes.",
       program: [c.NODE_BIN, 'scripts/browser.ts', 'run'], cwd: c.KIT_DIR, env, log: log(BROWSER_FILES.chromeLog),
-      atLoad: true, keepAlive: 'on-failure', throttle: 10 }
+      atLoad: true, keepAlive: 'on-failure', throttle: 10,
+      // Windows closes it over DevTools (Chrome saves its cookies then); launchd's SIGTERM does that on macOS
+      ...(c.BROWSER_PORT ? { stop: { cdpPort: Number(c.BROWSER_PORT) } } : {}) }
   }
   // the session keeper: zsh on macOS until it moves to TypeScript, which Windows runs (there is no zsh there)
   const program = component === 'bridge' ? [c.NODE_BIN, 'src/bridge.ts']

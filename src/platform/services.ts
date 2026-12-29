@@ -15,6 +15,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { homedir, userInfo } from 'node:os'
 import { join, win32 } from 'node:path'
 import { isAlive, powershell, processList } from './processes.ts'
+import { closeChrome } from './chrome.ts'
 
 export type ServiceJob = {
   /** the job's name in the scheduler: letters, digits, dots, dashes and underscores */
@@ -43,9 +44,10 @@ export type ServiceJob = {
   lowIO?: boolean
   /**
    * How to ask it to stop cleanly (Windows: there is no gentle signal there): POST to this loopback address with the
-   * token in the file as a Bearer token. Asked first, then up to 10 s, then it is ended. macOS: launchd's SIGTERM does this.
+   * token in the file as a Bearer token; or, for a Chromium browser, DevTools' Browser.close on its port. Asked first,
+   * then up to 10 s, then it is ended. macOS: launchd's SIGTERM does this.
    */
-  stop?: { url: string; tokenFile: string }
+  stop?: { url: string; tokenFile: string } | { cdpPort: number }
 }
 
 const WIN = process.platform === 'win32'
@@ -159,6 +161,7 @@ async function askStop(jobFile: string): Promise<boolean> {
   try {
     const j: ServiceJob = JSON.parse(readFileSync(jobFile, 'utf8'))
     if (!j.stop) return false
+    if ('cdpPort' in j.stop) return closeChrome(j.stop.cdpPort)
     const token = readFileSync(j.stop.tokenFile, 'utf8').trim()
     const r = await fetch(j.stop.url, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(5000) })
     return r.ok

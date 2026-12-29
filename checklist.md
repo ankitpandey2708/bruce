@@ -56,7 +56,7 @@ Work happens on `main`. No design or plan documents: this file is the record of 
 26. [x] Bridge self-restart after a switch: its own clean stop (`bridge.stop()`, then exit 0) instead of SIGTERM to itself; launchd or the supervisor starts it again
 27. [x] Bridge `POST /stop` (token-protected, answers then stops cleanly, exit 0); tested with a real stand-in bridge
 28. [x] Supervisor clean stop: a stop note beside the job file (no restart), the job asked over its stop address (the bridge: `POST /stop` with its token), up to 10 s, then whatever is left is ended; tested with Task Scheduler
-29. [ ] Bruce's Chrome: DevTools `Browser.close` before any kill (`scripts/browser.ts`, `src/lib/browser-control.ts`)
+29. [x] Bruce's Chrome closed so it saves its cookies: DevTools `Browser.close` (`src/platform/chrome.ts`, tested with a real Edge/Chrome) for the hidden browser, taskkill without `/F` for the sign-in window, force only after the grace time; the browser job's stop address is its DevTools port
 
 ### Session
 30. [ ] `scripts/run-session.ts` replaces `run-session.sh` (clean env built in TS, token from file or keyring, ccd, apps scan, `signin.md`; Xcode shims Mac-only)

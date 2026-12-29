@@ -30,6 +30,7 @@ import { BROWSER_FILES, LOGIN_MINUTES, type AskNote, type LoginsNote, answering,
 import { CONFIG_FILE_PATH, KIT_DIR, STANDIN, STATE_DIR, isMain } from '../src/lib/paths.ts'
 import { listenerPids, processList } from '../src/platform/processes.ts'
 import { ensureLoaded, isLoaded, kickstart, stop } from '../src/platform/services.ts'
+import { closeChrome } from '../src/platform/chrome.ts'
 import { readSettings, ruleOn } from '../src/lib/features.ts'
 import { PRODUCT } from '../src/lib/product.ts'
 
@@ -90,11 +91,22 @@ export function chromePids(profile: string, which: 'any' | 'login' | 'hidden' = 
 
 const alive = (pid: number) => { try { process.kill(pid, 0); return true } catch { return false } }
 
-async function stopPids(pids: number[], graceMs = 20_000): Promise<void> {
-  for (const p of pids) { try { process.kill(p, 'SIGTERM') } catch {} } // Chrome saves its cookies on TERM
+/**
+ * Chrome closed so that it saves its cookies: on macOS SIGTERM does it. On Windows a signal ends it at once, so the
+ * hidden browser is closed over DevTools (`port`) and a window with a normal close (taskkill without /F); whatever is
+ * still there after the grace time is ended.
+ */
+async function stopPids(pids: number[], graceMs = 20_000, port?: number): Promise<void> {
+  if (process.platform === 'win32') {
+    if (port) await closeChrome(port)
+    else for (const p of pids) await new Promise(r => execFile('taskkill.exe', ['/PID', String(p)], { windowsHide: true }, r))
+  } else for (const p of pids) { try { process.kill(p, 'SIGTERM') } catch {} } // Chrome saves its cookies on TERM
   const end = Date.now() + graceMs
   while (pids.some(alive) && Date.now() < end) await sleep(250)
-  for (const p of pids) if (alive(p)) { try { process.kill(p, 'SIGKILL') } catch {} }
+  for (const p of pids) if (alive(p)) {
+    if (process.platform === 'win32') await new Promise(r => execFile('taskkill.exe', ['/PID', String(p), '/T', '/F'], { windowsHide: true }, r))
+    else { try { process.kill(p, 'SIGKILL') } catch {} }
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------- launchd
@@ -106,7 +118,7 @@ async function pauseHidden(s: S): Promise<boolean> {
   const was = await stop(s.label)
   const end = Date.now() + 30_000
   while (chromePids(s.profile, 'hidden').length && Date.now() < end) await sleep(250)
-  await stopPids(chromePids(s.profile, 'hidden')) // one launchd did not stop (or no launchd: a kit run by hand)
+  await stopPids(chromePids(s.profile, 'hidden'), 20_000, s.port) // one launchd did not stop (or no launchd: a kit run by hand)
   return was
 }
 
