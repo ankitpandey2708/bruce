@@ -29,7 +29,7 @@ export function shipped(file: string): boolean {
 
 /**
  * The Mac's history helper, ready-made (src/lib/history-helper.ts): GitHub's Mac builds it for each version of its C
- * source (.github/workflows/helper.yml) into a release tagged helper-<the source's sha256, 12 characters>. A release
+ * source (.github/workflows/test.yml, its helper job) into a release tagged helper-<the source's sha256, 12 characters>. A release
  * carries it in prebuilt/, so no Mac has to compile it (Apple's command line tools need ~19 GB free).
  */
 export const helperTag = (sourceSha256: string) => `helper-${sourceSha256.slice(0, 12)}`

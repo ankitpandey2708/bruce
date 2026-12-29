@@ -1,6 +1,6 @@
 name: test
 
-# Tests on Windows and macOS. On main, once Windows passes, a version not released yet is published (scripts/release.ts --ci):
+# Tests on Windows and macOS, and the Mac's history helper built when its source changes. On main, once Windows passes, a version not released yet is published (scripts/release.ts --ci):
 # releasing = raise the version in package.json and push.
 on:
   push:
@@ -67,10 +67,49 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
+  helper:
+    # The Mac's history helper, ready-made (src/native/wa-history-copy.c, src/lib/history-helper.ts prebuild): built
+    # on GitHub's Intel Mac for each version of its source, both chips in one file, signed ad hoc with the hardened
+    # runtime, into a pre-release tagged helper-<the source's sha256, 12 characters> ("latest" stays Bruce's own). Each
+    # Bruce release takes it from there into prebuilt/ (scripts/pack.ts), so no Mac compiles it. On a push to main
+    # whose source is already built, it stops at the first step; the release waits for it.
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: already built for this source?
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sum=$(shasum -a 256 src/native/wa-history-copy.c | cut -c1-12); echo "sum=$sum" >> "$GITHUB_OUTPUT"
+          if gh release view "helper-$sum" >/dev/null 2>&1; then echo "there already: helper-$sum"; echo "built=1" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.tag.outputs.built != '1'
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - if: steps.tag.outputs.built != '1'
+        run: npm ci
+      - name: build and publish the helper for this source
+        if: steps.tag.outputs.built != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUM: ${{ steps.tag.outputs.sum }}
+        run: |
+          node bin/cli.ts history-helper prebuild out
+          (cd out && shasum -a 256 -c wa-history-copy.sha256 && lipo -archs wa-history-copy && codesign --verify wa-history-copy)
+          gh release create "helper-$SUM" out/wa-history-copy out/wa-history-copy.sha256 out/wa-history-copy.source-sha256 \
+            --prerelease --target "$GITHUB_SHA" --title "Mac history helper ($SUM)" \
+            --notes "The Mac's history helper for wa-history-copy.c with sha256 starting $SUM. Bruce's releases carry it in prebuilt/."
+
   release:
     # Windows only (the user's call, 29 Dec): GitHub's Mac machines can sit queued for an hour. The Mac tests still run
     # and show their result; a Mac failure is fixed in the next version. Put macos back here once Mac users install from here.
-    needs: [windows]
+    needs: [windows, helper]   # the helper for this source is out before a release takes it
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: windows-latest   # where the build is proven (scripts/pack.ts)
     timeout-minutes: 10
