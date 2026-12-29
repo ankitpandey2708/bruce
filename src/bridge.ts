@@ -8718,7 +8718,7 @@ async function main(): Promise<void> {
   const history = new History({
     workDir: join(STATE_DIR, 'history-copy'), onEvent: log,
     ...(winHistory
-      ? { copier: winHistory.exportCopier(() => winHistory.appExport()), copyTimeoutMs: 90_000 }
+      ? { copier: winHistory.exportCopier(winHistory.appReader()), copyTimeoutMs: 120_000 }
       : { helperSocket: join(STATE_DIR, 'history-helper.sock'), requireHelper: true }),
     transcribe: isOn(settings, 'voice') ? transcribe : async () => null,
   })
@@ -8763,6 +8763,9 @@ async function main(): Promise<void> {
   if (!standinSock && isOn(settings, 'history')) void openWhatsAppOnce(STATE_DIR).then(r => { if (r !== 'off') log('open_whatsapp', { result: r }) }).catch(() => {})
   // the WhatsApp link: one saved login for this process, never a code shown here (src/lib/auth-state.ts)
   const wa = standinSock ? null : await realWhatsApp(sessionDir, { requireLinked: true })
+  // Windows: with old chats on, WhatsApp for Windows is opened minimized now if its window is not up (it reads only with one)
+  if (winHistory && !standinSock && isOn(settings, 'history') && winHistory.policyValue() === winHistory.POLICY_VALUE)
+    void winHistory.openWhatsAppMinimized().then(ok => log('whatsapp_app_opened', { ok }), () => {})
   const bridge = new Bridge({
     stateDir: STATE_DIR,
     port: DEFAULT_PORT,

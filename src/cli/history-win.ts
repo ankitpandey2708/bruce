@@ -7,7 +7,7 @@
 import { spawnSync } from 'node:child_process'
 import type { Ctx, Out } from './ctx.ts'
 import { kit, cur } from './core.ts'
-import { POLICY_KEY, POLICY_NAME, POLICY_VALUE, whatsAppPackage, policyValue, appAnswers } from '../lib/history-windows.ts'
+import { POLICY_KEY, POLICY_NAME, POLICY_VALUE, whatsAppPackage, policyValue, openWhatsAppMinimized } from '../lib/history-windows.ts'
 
 const STORE_LINK = 'ms-windows-store://pdp/?ProductId=9NKSQGP7F2NH'
 
@@ -23,17 +23,11 @@ function asAdmin(command: string): boolean {
   return r.status === 0
 }
 
-/** WhatsApp closed and opened again, so its web view starts with the new value; then waits for its page. */
-async function restartWhatsApp(family: string, waitMs = 60_000): Promise<boolean> {
+/** WhatsApp closed, so its web view starts again with the new value, then opened minimized (src/lib/history-windows.ts). */
+async function restartWhatsApp(family: string): Promise<boolean> {
   ps("Get-Process -Name 'WhatsApp.Root' -ErrorAction SilentlyContinue | Stop-Process -Force")
   await new Promise(r => setTimeout(r, 2000))
-  spawnSync('explorer.exe', [`shell:AppsFolder\\${family}!App`], { windowsHide: true })
-  const until = Date.now() + waitMs
-  while (Date.now() < until) {
-    if (await appAnswers()) return true
-    await new Promise(r => setTimeout(r, 2000))
-  }
-  return false
+  return openWhatsAppMinimized({ family })
 }
 
 export async function historySetup(ctx: Ctx, o: Out): Promise<number> {
@@ -44,8 +38,8 @@ export async function historySetup(ctx: Ctx, o: Out): Promise<number> {
     return 1
   }
   kit(ctx, cur(ctx, 'scripts', 'features.ts'), ['on', 'history'], { capture: true, log: true })
-  if (policyValue() === POLICY_VALUE && await appAnswers()) { o.ok('Old chats are on', 'read through WhatsApp for Windows'); return 0 }
-  if (policyValue() !== POLICY_VALUE) {
+  const wasOn = policyValue() === POLICY_VALUE
+  if (!wasOn) {
     o.say(`  One yes: Windows asks to let ${ctx.title} read your chats through WhatsApp for Windows (administrator).`)
     o.say(`  ${o.L.D}WhatsApp restarts once. While it is open, other programs on this PC could read it the same way.${o.L.R}`)
     const set = `New-Item -Path '${POLICY_KEY}' -Force | Out-Null; Set-ItemProperty -Path '${POLICY_KEY}' -Name '${POLICY_NAME}' -Value '${POLICY_VALUE}'`
@@ -54,11 +48,12 @@ export async function historySetup(ctx: Ctx, o: Out): Promise<number> {
       return 1
     }
   }
-  if (!await restartWhatsApp(family)) {
-    o.warn('Old chats are switched on, but WhatsApp did not answer yet', 'open WhatsApp on this PC; they are read from then on')
+  // newly on: WhatsApp restarts to take it; already on: only opened (minimized) if its window is not up
+  if (!(wasOn ? await openWhatsAppMinimized({ family }) : await restartWhatsApp(family))) {
+    o.warn('Old chats are switched on, but WhatsApp did not answer yet', `${ctx.title} opens it by itself when it needs your chats`)
     return 1
   }
-  o.ok('Old chats are on', 'read through WhatsApp for Windows')
+  o.ok('Old chats are on', 'read through WhatsApp for Windows (kept open, minimized)')
   return 0
 }
 

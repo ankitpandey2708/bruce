@@ -47,6 +47,45 @@ export async function appAnswers(port = WA_DEBUG_PORT): Promise<boolean> {
 }
 const APPLE_EPOCH = 978307200
 
+/**
+ * WhatsApp for Windows opened, if its page is not up, and minimized at once: the app only loads its chats with a
+ * window (its sign-in start runs it windowless), and minimized it keeps them and stays connected. true = its page answers.
+ */
+export async function openWhatsAppMinimized(o: { family?: string | null; waitMs?: number } = {}): Promise<boolean> {
+  if (await appAnswers()) return true
+  const family = o.family ?? whatsAppPackage()
+  if (!family) return false
+  spawnSync('explorer.exe', [`shell:AppsFolder\\${family}!App`], { windowsHide: true })
+  const minimize = `Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(System.IntPtr h, int c);'
+    for ($i = 0; $i -lt 40; $i++) {
+      $p = Get-Process -Name 'WhatsApp.Root' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+      if ($p) { [W.U]::ShowWindow($p.MainWindowHandle, 6) | Out-Null; exit 0 }
+      Start-Sleep -Milliseconds 250
+    }
+    exit 1`
+  ps(minimize)
+  const until = Date.now() + (o.waitMs ?? 60_000)
+  while (Date.now() < until) {
+    if (await appAnswers()) return true
+    await new Promise(r => setTimeout(r, 2000))
+  }
+  return false
+}
+
+/** Reads through the app; when WhatsApp is closed, opens it minimized first (at most once every `gapMs`). */
+export function appReader(o: { gapMs?: number; open?: () => Promise<boolean>; read?: () => Promise<AppExport> } = {}): () => Promise<AppExport> {
+  let triedAt = 0
+  const read = o.read ?? (() => appExport()), open = o.open ?? (() => openWhatsAppMinimized())
+  return async () => {
+    try { return await read() } catch (e) {
+      if (!/ECONNREFUSED|fetch failed|no WhatsApp page/i.test(String((e as Error)?.message ?? e)) || Date.now() - triedAt < (o.gapMs ?? 5 * 60_000)) throw e
+      triedAt = Date.now()
+      if (!await open()) throw e
+      return read()
+    }
+  }
+}
+
 export type AppExport = {
   chats: { jid: string; name: string; kind: 'person' | 'group' | 'community'; t?: number; unread?: number; archived?: boolean }[]
   members: { chat: string; jid: string; name?: string; push?: string; active?: boolean }[]

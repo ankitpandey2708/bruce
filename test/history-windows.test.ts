@@ -100,3 +100,14 @@ test('the app not answering is a clear message, not a crash', async () => {
   const r = await copy('', join(tmpdir(), 'never.sqlite'), '', 5000)
   assert.match(r.error ?? '', /WhatsApp/)
 })
+
+test('WhatsApp closed: it is opened (minimized) once and read; closed again soon after: not opened again at once', async () => {
+  const { appReader } = await import('../src/lib/history-windows.ts')
+  let open = false, opened = 0
+  const read = appReader({ gapMs: 60_000, open: async () => { opened++; open = true; return true }, read: async () => { if (!open) throw new Error('fetch failed'); return sample() } })
+  assert.equal((await read()).chats.length, 3)
+  assert.equal(opened, 1)
+  open = false
+  await assert.rejects(read(), /fetch failed/)
+  assert.equal(opened, 1)
+})

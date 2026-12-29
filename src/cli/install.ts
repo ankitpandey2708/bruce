@@ -118,10 +118,20 @@ export async function install(ctx: Ctx, _args: string[]): Promise<number> {
     else if (why === 'refused') o.doneAdd(o.skipLine('WhatsApp turned the link down', `${ctx.me} link tries again`))
     else o.doneAdd(o.skipLine('WhatsApp not linked yet', `${ctx.me} link when you have your phone`))
   }
+  // old chats: read through WhatsApp for Windows; offered here, where the person is at the PC for Windows's yes
   {
     const h = await import('../lib/history-windows.ts')
     if (h.policyValue() === h.POLICY_VALUE) o.doneAdd(o.okLine('Old chats', 'read through WhatsApp for Windows'))
-    else o.doneAdd(o.skipLine('Old chats', `one yes on this PC: ${ctx.me} history`))
+    else if (!h.whatsAppPackage()) o.doneAdd(o.skipLine('Old chats', `need WhatsApp for Windows (free, Microsoft Store), then ${ctx.me} history`))
+    else if (ctx.sandbox || !ctx.fancy) o.doneAdd(o.skipLine('Old chats', `one yes on this PC: ${ctx.me} history`))
+    else {
+      o.clear(); o.header()
+      const r = await ask(ctx, o, 'Read your old chats?', `So ${ctx.title} can find people and look back in your chats. Read through WhatsApp for Windows.`,
+        ['Yes|Windows asks for a yes; WhatsApp restarts once', `Not now|${ctx.me} history any time`])
+      if (r !== 1) o.doneAdd(o.skipLine('Old chats', `${ctx.me} history any time`))
+      else if (await (await import('./history-win.ts')).historySetup(ctx, o) === 0) o.doneAdd(o.okLine('Old chats', 'read through WhatsApp for Windows'))
+      else o.doneAdd(o.skipLine('Old chats', `not on yet: ${ctx.me} history any time`))
+    }
   }
 
   // 4. Start it
