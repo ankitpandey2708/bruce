@@ -14,7 +14,7 @@
 import { appendFileSync, chmodSync, copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createDecipheriv, pbkdf2Sync } from 'node:crypto'
 import { homedir, tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, posix, win32 } from 'node:path'
 
 /**
  * Banking and money: banks, cards, brokers, payment gateways, wallets. Never copied in, and never a sign-in window.
@@ -52,10 +52,13 @@ export const RESERVED_PORTS = [9222, 9224]
 
 // ---------------------------------------------------------------------------------------------------- Chrome for Testing
 
-/** Where Playwright keeps its browsers (its own rule: PLAYWRIGHT_BROWSERS_PATH, else the Mac's cache folder). */
-export function browsersPath(env: NodeJS.ProcessEnv = process.env, home = homedir()): string {
+/** Where Playwright keeps its browsers (its own rule: PLAYWRIGHT_BROWSERS_PATH, else Library/Caches on a Mac, AppData\\Local on Windows). */
+export function browsersPath(env: NodeJS.ProcessEnv = process.env, home = homedir(), platform: NodeJS.Platform = process.platform): string {
   const p = env.PLAYWRIGHT_BROWSERS_PATH
-  return p && p !== '0' ? p : join(home, 'Library', 'Caches', 'ms-playwright')
+  if (p && p !== '0') return p
+  return platform === 'win32'
+    ? win32.join(env.LOCALAPPDATA || win32.join(home, 'AppData', 'Local'), 'ms-playwright')
+    : posix.join(home, 'Library', 'Caches', 'ms-playwright')
 }
 
 const CFT = ['Google Chrome for Testing.app', 'Contents', 'MacOS', 'Google Chrome for Testing']
@@ -64,13 +67,16 @@ const CFT = ['Google Chrome for Testing.app', 'Contents', 'MacOS', 'Google Chrom
  * The Chrome for Testing to run: the one this version's Playwright wants (`wanted`), else the newest one in Playwright's
  * folder (another version's, or one another program put there). '' = none on this Mac yet (scripts/browser.ts install).
  */
-export function findChrome(wanted: string, dir: string, exists: (p: string) => boolean = existsSync): string {
+export function findChrome(wanted: string, dir: string, exists: (p: string) => boolean = existsSync,
+  platform: NodeJS.Platform = process.platform, list: (d: string) => string[] = d => readdirSync(d)): string {
   if (wanted && exists(wanted)) return wanted
   let names: string[] = []
-  try { names = readdirSync(dir) } catch { return '' }
+  try { names = list(dir) } catch { return '' }
+  const pj = platform === 'win32' ? win32.join : posix.join
+  const inside = platform === 'win32' ? [['chrome-win64', 'chrome.exe'], ['chrome-win', 'chrome.exe']] : ['chrome-mac-arm64', 'chrome-mac-x64', 'chrome-mac'].map(a => [a, ...CFT])
   const found = names.map(n => /^chromium-(\d+)$/.exec(n)).filter((m): m is RegExpExecArray => !!m)
     .sort((a, b) => Number(b[1]) - Number(a[1]))
-    .flatMap(m => ['chrome-mac-arm64', 'chrome-mac-x64', 'chrome-mac'].map(arch => join(dir, m[0], arch, ...CFT)))
+    .flatMap(m => inside.map(rest => pj(dir, m[0], ...rest)))
   return found.find(p => exists(p)) ?? ''
 }
 
@@ -97,9 +103,10 @@ export function chromeMajor(exe: string): string {
  * nothing, and a page still gets a public (STUN) candidate but never this Mac's private address.
  */
 export const NO_LOCAL_NETWORK = ['--disable-features=MediaRouter,WebRtcHideLocalIpsWithMdns', '--webrtc-ip-handling-policy=default_public_interface_only']
-export function chromeArgs(o: { profile: string; major?: string; mode: 'hidden' | 'window' | 'login'; port?: number; urls?: string[]; headlessLogin?: boolean }): string[] {
-  const ua = o.major ? [`--user-agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${o.major}.0.0.0 Safari/537.36`] : []
-  const base = [`--user-data-dir=${o.profile}`, '--use-mock-keychain', '--no-first-run', '--no-default-browser-check', '--disable-blink-features=AutomationControlled', ...NO_LOCAL_NETWORK, ...ua]
+export function chromeArgs(o: { profile: string; major?: string; mode: 'hidden' | 'window' | 'login'; port?: number; urls?: string[]; headlessLogin?: boolean }, platform: NodeJS.Platform = process.platform): string[] {
+  const system = platform === 'win32' ? 'Windows NT 10.0; Win64; x64' : 'Macintosh; Intel Mac OS X 10_15_7'
+  const ua = o.major ? [`--user-agent=Mozilla/5.0 (${system}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${o.major}.0.0.0 Safari/537.36`] : []
+  const base = [`--user-data-dir=${o.profile}`, ...(platform === 'win32' ? [] : ['--use-mock-keychain']), '--no-first-run', '--no-default-browser-check', '--disable-blink-features=AutomationControlled', ...NO_LOCAL_NETWORK, ...ua]
   if (o.mode === 'login') return [...base, '--test-type=gpu', ...(o.headlessLogin ? ['--headless'] : []), ...(o.urls?.length ? o.urls : ['about:blank'])]
   if (!o.port || !Number.isInteger(o.port)) throw new Error('no DevTools port')
   return [...base, ...(o.mode === 'hidden' ? ['--headless'] : []), '--window-size=1440,900', '--remote-debugging-address=127.0.0.1', `--remote-debugging-port=${o.port}`, 'about:blank']
@@ -375,4 +382,18 @@ export function signInUrl(raw: string, o: { allowMoney?: boolean } = {}): { url:
   if (!host.includes('.') || /(^|\.)(localhost|local|internal|lan|home|arpa|test|invalid)$/.test(host) || /^\[|^\d+\.\d+\.\d+\.\d+$/.test(host)) return { error: 'only a site on the internet, by its name (like linkedin.com)' }
   if (!o.allowMoney && isBanking(host)) return { error: 'banking and payment sites stay out of this browser: no sign-in window for them (his rule "Stay off bank and payment sites"; he can switch it off)' }
   return { url: u.toString(), host }
+}
+
+/**
+ * Is this command line the main process of Bruce's Chrome for Testing on `profile`? Its profile flag (Windows quotes it
+ * when the folder has a space), not a helper (--type=), and Playwright's Chrome for Testing, never the person's Chrome.
+ */
+export function isOurChrome(cmd: string, profile: string): boolean {
+  const flag = `--user-data-dir=${profile}`
+  const at = cmd.indexOf(flag)
+  if (at < 0) return false
+  const next = cmd[at + flag.length]
+  if (next !== undefined && next !== ' ' && next !== '"') return false // another profile whose folder name starts with this one's
+  if (/ --type=/.test(cmd)) return false
+  return /Chrome for Testing/.test(cmd) || /[\\/]ms-playwright[\\/]chromium-\d+[\\/]chrome-win(64)?[\\/]chrome\.exe/i.test(cmd)
 }

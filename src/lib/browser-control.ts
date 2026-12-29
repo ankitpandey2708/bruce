@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { BROWSER_FILES, type AskNote, answering, chromeProfiles, imported, readNote, writeNote } from './agent-chrome.ts'
 import { ALL_ON_RELEASE } from './features.ts'
 
-export type ImportError = 'no-chrome' | 'no-profile' | 'no-key' | 'denied' | 'timeout' | 'not-running' | 'not-ours' | 'signing-in' | 'cancelled' | 'failed'
+export type ImportError = 'not-on-windows' | 'no-chrome' | 'no-profile' | 'no-key' | 'denied' | 'timeout' | 'not-running' | 'not-ours' | 'signing-in' | 'cancelled' | 'failed'
 /** `profile`: the Chrome profile copied (its name); `others`: her other Chrome profiles with logins (FB-22) */
 export type ImportResult = { ok: true; sites: number; copied: number; bankingSkipped: number; profile?: string; others?: string[] } | { ok: false; error: ImportError; profiles?: string[] }
 
@@ -67,7 +67,8 @@ export function scriptBrowser(o: { stateDir: string; kitDir: string; configFile:
     available: () => { const c = conf(); return c.BROWSER !== 'off' && !!Number(c.BROWSER_PORT) },
     running: async () => !!port() && answering(port()),
     ready: async () => (await run(['prepare'], 20 * 60_000)).out.ok === true,
-    hasChromeLogins: () => chromeProfiles(o.home).length > 0,
+    // Windows: Chrome's logins are never copied (Chrome locks them to itself there; that lock is not got round)
+    hasChromeLogins: () => process.platform !== 'win32' && chromeProfiles(o.home).length > 0,
     profiles: () => chromeProfiles(o.home).map(p => p.name),
     imported: () => imported(o.stateDir),
     async importLogins(profile?: string) {
@@ -77,7 +78,7 @@ export function scriptBrowser(o: { stateDir: string; kitDir: string; configFile:
         const others = names(out.others)
         return { ok: true, sites: Number(out.sites) || 0, copied: Number(out.copied) || 0, bankingSkipped: Number(out.bankingSkipped) || 0, ...(typeof out.profile === 'string' ? { profile: out.profile } : {}), ...(others ? { others } : {}) }
       }
-      const known: ImportError[] = ['no-chrome', 'no-profile', 'no-key', 'denied', 'timeout', 'not-running', 'not-ours', 'signing-in', 'cancelled']
+      const known: ImportError[] = ['not-on-windows', 'no-chrome', 'no-profile', 'no-key', 'denied', 'timeout', 'not-running', 'not-ours', 'signing-in', 'cancelled']
       const profiles = names(out.profiles)
       return { ok: false, error: known.includes(out.error) ? out.error : 'failed', ...(profiles ? { profiles } : {}) }
     },
@@ -160,6 +161,7 @@ export function importedText(r: ImportResult): string {
     return `Done. My browser is signed in as you on ${r.sites} site${r.sites === 1 ? '' : 's'} from your Chrome${r.profile && r.others?.length ? ` (${r.profile})` : ''}. Banking and payment sites were left out. The logins stay on this Mac. Say forget my logins to delete them.${others}`
   }
   switch (r.error) {
+    case 'not-on-windows': return 'On Windows I don\'t copy your Chrome logins: Chrome keeps them locked to itself there. To sign in to a site in my browser, say sign me in to the site, like sign me in to linkedin.com, when you\'re at your PC.'
     case 'denied': return 'Your Mac\'s prompt was not allowed, so nothing was copied. Say copy my logins to try again.'
     case 'timeout': return 'Nobody clicked Allow on the Mac in 10 minutes, so nothing was copied. Say copy my logins when you\'re at your Mac.'
     case 'no-chrome': case 'no-key': return 'I can\'t find Chrome\'s logins on this Mac (Google Chrome; Safari\'s can\'t be copied), so there is nothing to copy. To sign in to a site in my browser, say sign me in to the site, like sign me in to linkedin.com, when you\'re at your Mac.'

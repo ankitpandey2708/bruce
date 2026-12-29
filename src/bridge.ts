@@ -2003,6 +2003,7 @@ export class Bridge {
     this.copying = true
     void (async () => {
       try {
+        if (process.platform === 'win32') { await say(importedText({ ok: false, error: 'not-on-windows' })); return }
         if (!b.hasChromeLogins()) { await say(importedText({ ok: false, error: 'no-chrome' })); return }
         // the copy asks for one click on the Mac (the keychain prompt): never put that on a screen nobody is at
         const here = await this.d.atMac?.().catch(() => ({ at: true, why: 'unknown' })) ?? { at: true, why: 'not checked' }

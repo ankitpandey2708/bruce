@@ -26,7 +26,7 @@ import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } 
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { BROWSER_FILES, LOGIN_MINUTES, type AskNote, type LoginsNote, answering, browsersPath, chromeArgs, chromeCookiesPath, chromeMajor, chromeProfiles, connect, pickProfile,
-  findChrome, imported, logAction, readChromeCookies, readNote, removeBanking, setCookies, siteCount, summary, watch, writeNote } from '../src/lib/agent-chrome.ts'
+  findChrome, imported, isOurChrome, logAction, readChromeCookies, readNote, removeBanking, setCookies, siteCount, summary, watch, writeNote } from '../src/lib/agent-chrome.ts'
 import { CONFIG_FILE_PATH, KIT_DIR, STANDIN, STATE_DIR, isMain } from '../src/lib/paths.ts'
 import { listenerPids, processList } from '../src/platform/processes.ts'
 import { ensureLoaded, isLoaded, kickstart, stop } from '../src/platform/services.ts'
@@ -75,13 +75,8 @@ export function chromePath(): string {
 
 /** Chrome's main processes on this profile (helpers carry the flag too, with --type=...). */
 export function chromePids(profile: string, which: 'any' | 'login' | 'hidden' = 'any'): number[] {
-  const flag = `--user-data-dir=${profile}`
   return (processList() ?? []).flatMap(({ pid, command: cmd }) => {
-    const at = cmd.indexOf(flag)
-    if (at < 0) return []
-    const next = cmd[at + flag.length]
-    if (next !== undefined && next !== ' ') return [] // another profile whose folder name starts with this one's
-    if (/ --type=/.test(cmd) || !/Chrome for Testing/.test(cmd)) return []
+    if (!isOurChrome(cmd, profile)) return []
     const login = cmd.includes('--test-type=gpu')
     if (which === 'login' && !login) return []
     if (which === 'hidden' && login) return []
@@ -244,6 +239,7 @@ async function ours(s: S, waitMs = 30_000) {
 
 async function importLogins(s: S, wanted?: string): Promise<number> {
   const out = (o: object, code: number) => { console.log(JSON.stringify(o)); return code }
+  if (process.platform === 'win32') return out({ ok: false, error: 'not-on-windows' }, 4) // never copied on Windows
   // which Chrome profile: the one she named (its name or folder), else the one she used last
   const profiles = chromeProfiles()
   const prof = pickProfile(profiles, wanted)
