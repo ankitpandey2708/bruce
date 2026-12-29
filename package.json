@@ -5,7 +5,7 @@
   "private": true,
   "type": "module",
   "bin": {
-    "bruce": "bin/alfred"
+    "bruce": "bin/bruce"
   },
   "engines": {
     "node": ">=24"
