@@ -19,7 +19,8 @@ import { execFile } from 'node:child_process'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, userInfo } from 'node:os'
 import { join } from 'node:path'
-import { paneBusy, parsePs, processBusy } from './idle.ts'
+import { paneBusy, processBusy } from './idle.ts'
+import { processListAsync } from '../platform/processes.ts'
 import { LiveCount } from './live-count.ts'
 import { PRODUCT } from './product.ts'
 
@@ -335,7 +336,6 @@ export function realSessionBusy(tmuxBin: string, name: string): () => Promise<st
     const pane = await sh(tmuxBin, ['capture-pane', '-p', '-t', `=${name}:`], { timeout: 5000 })
     if (pane.code !== 0) return null // no session: nothing to cut off
     const root = Number((await sh(tmuxBin, ['display', '-p', '-t', `=${name}:`, '#{pane_pid}'], { timeout: 5000 })).out.trim()) || null
-    const ps = await sh('/bin/ps', ['-axo', 'pid=,ppid=,command='], { timeout: 5000 })
-    return sessionWorking(pane.out, ps.code === 0 ? parsePs(ps.out) : null, root)
+    return sessionWorking(pane.out, await processListAsync(), root)
   }
 }

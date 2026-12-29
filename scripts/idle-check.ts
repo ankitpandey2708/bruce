@@ -12,6 +12,7 @@
 
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { isAlive, processCommand } from '../src/platform/processes.ts'
 import { IDLE_ROLLOVER_MS, cursorAfterRollover, decideRollover, type Signals } from '../src/lib/idle.ts'
 import {
   ROLLOVERS, STATE_DIR, TRANSCRIPTS, bridgeDb, bridgeHealth, capturePane, newestJsonl, processList, readCursor, readRollovers, run, tmuxSession,
@@ -53,10 +54,7 @@ async function check(): Promise<number> {
   return 1
 }
 
-const alive = (pid: number) => {
-  try { process.kill(pid, 0) } catch { return false }
-  return !(run('/bin/ps', ['-p', String(pid), '-o', 'stat=']) ?? '').includes('Z') // an exited, unreaped process is gone
-}
+const alive = isAlive // an exited, unreaped process counts as gone (src/platform/processes.ts)
 const pause = (ms: number) => new Promise(r => setTimeout(r, ms))
 
 async function finish(queued: number, isRestart: boolean): Promise<number> {
@@ -66,7 +64,7 @@ async function finish(queued: number, isRestart: boolean): Promise<number> {
   const holder = existsSync(lock) ? Number(readFileSync(lock, 'utf8')) : 0
   let note = 'old channel exited'
   // Only ever signal our own channel process (a stale lock's pid may now be something else).
-  const isChannel = (pid: number) => (run('/bin/ps', ['-p', String(pid), '-o', 'command=']) ?? '').includes('src/channel.ts')
+  const isChannel = (pid: number) => /src[\\/]channel\.ts/.test(processCommand(pid) ?? '')
   if (holder > 0 && isChannel(holder)) {
     for (let i = 0; i < EXIT_WAIT_MS / 250 && alive(holder); i++) await pause(250)
     if (alive(holder) && isChannel(holder)) {

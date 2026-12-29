@@ -29,6 +29,7 @@ import { createRequire } from 'node:module'
 import { BROWSER_FILES, LOGIN_MINUTES, type AskNote, type LoginsNote, answering, browsersPath, chromeArgs, chromeCookiesPath, chromeMajor, chromeProfiles, connect, pickProfile,
   findChrome, imported, logAction, readChromeCookies, readNote, removeBanking, setCookies, siteCount, summary, watch, writeNote } from '../src/lib/agent-chrome.ts'
 import { CONFIG_FILE_PATH, KIT_DIR, STANDIN, STATE_DIR, isMain } from '../src/lib/paths.ts'
+import { listenerPids, processList } from '../src/platform/processes.ts'
 import { readSettings, ruleOn } from '../src/lib/features.ts'
 import { PRODUCT } from '../src/lib/product.ts'
 
@@ -73,13 +74,8 @@ export function chromePath(): string {
 
 /** Chrome's main processes on this profile (helpers carry the flag too, with --type=...). */
 export function chromePids(profile: string, which: 'any' | 'login' | 'hidden' = 'any'): number[] {
-  let out = ''
-  try { out = execFileSync('/bin/ps', ['-axo', 'pid=,command='], { encoding: 'utf8', maxBuffer: 32 << 20 }) } catch { return [] }
   const flag = `--user-data-dir=${profile}`
-  return out.split('\n').flatMap(l => {
-    const m = /^\s*(\d+)\s+(.*)$/.exec(l)
-    if (!m) return []
-    const cmd = m[2]!
+  return (processList() ?? []).flatMap(({ pid, command: cmd }) => {
     const at = cmd.indexOf(flag)
     if (at < 0) return []
     const next = cmd[at + flag.length]
@@ -88,7 +84,7 @@ export function chromePids(profile: string, which: 'any' | 'login' | 'hidden' = 
     const login = cmd.includes('--test-type=gpu')
     if (which === 'login' && !login) return []
     if (which === 'hidden' && login) return []
-    return [Number(m[1])]
+    return [pid]
   })
 }
 
@@ -225,7 +221,7 @@ let keychain: ReturnType<typeof execFile> | null = null
 
 /** The process listening on 127.0.0.1:port (lsof), or 0. */
 function listener(port: number): number {
-  try { return Number(execFileSync('/usr/sbin/lsof', ['-nP', `-iTCP@127.0.0.1:${port}`, '-sTCP:LISTEN', '-t'], { encoding: 'utf8', timeout: 10_000 }).trim().split('\n')[0]) || 0 } catch { return 0 }
+  return listenerPids(port)[0] ?? 0
 }
 
 /**

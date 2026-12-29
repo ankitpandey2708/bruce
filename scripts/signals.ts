@@ -7,7 +7,8 @@ import { execFileSync } from 'node:child_process'
 import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { lastActivity, parsePs, type ProcRow } from '../src/lib/idle.ts'
+import { lastActivity, type ProcRow } from '../src/lib/idle.ts'
+import { processList as platformProcessList } from '../src/platform/processes.ts'
 import { type Health, parseSessionConf, type QueueState, queueState } from '../src/lib/watchdog.ts'
 import { HOME_DIR, KIT_DIR, PORT, SESSION_TRANSCRIPTS, STATE_DIR, TMUX_BIN, TMUX_NAME } from '../src/lib/paths.ts'
 import { isOn, readSettings, sessionTag } from '../src/lib/features.ts'
@@ -146,7 +147,7 @@ export function tmuxSession(): { startedAt: number; rootPid: number } | null {
 }
 
 export const capturePane = () => run(TMUX, ['capture-pane', '-p', '-t', `=${NAME}:`]) // exact: never another session whose name starts the same
-export const processList = (): ProcRow[] | null => { const o = run('/bin/ps', ['-axo', 'pid=,ppid=,command=']); return o ? parsePs(o) : null }
+export const processList = (): ProcRow[] | null => platformProcessList()
 
 /** pids under rootPid (any depth) */
 export function descendants(rows: ProcRow[], rootPid: number): Set<number> {
@@ -170,7 +171,8 @@ export function descendants(rows: ProcRow[], rootPid: number): Set<number> {
  */
 export function claudeCommand(rows: ProcRow[], rootPid: number): string | null {
   const under = descendants(rows, rootPid)
-  const wrapper = /^(\S*\/)?(zsh|bash|sh|env|tmux|sleep)(\s|$)/
+  // macOS shells and env; on Windows the cmd.exe that claude.cmd runs through, PowerShell, and the console host
+  const wrapper = /^(\\\?\?\\)?"?([^"\s]*[\\/])?(zsh|bash|sh|env|tmux|sleep|cmd|powershell|pwsh|conhost)(\.exe)?"?(\s|$)/i
   const r = rows.filter(r => under.has(r.pid) && r.command.includes('--dangerously-load-development-channels') && !wrapper.test(r.command)).at(-1)
   return r?.command ?? null
 }

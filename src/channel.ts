@@ -7,11 +7,12 @@
 import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
-import { execFile, execFileSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Debouncer, type Merged, exactly, notHis, renderForClaude } from './lib/debounce.ts'
 import { isMain, PORT, STATE_DIR } from './lib/paths.ts'
+import { processCommand } from './platform/processes.ts'
 import { DEFAULTS, type Feature, type KitSettings, isOn, readSettings, ruleOn } from './lib/features.ts'
 
 const LONG_JOBS_ALONE = 'Long jobs: send a one-line "on it" first, then the result as a NEW reply when done (that is what pings his phone). If a job will take more than a few minutes, say roughly how long.'
@@ -948,11 +949,8 @@ export class Heartbeat {
  * must never both answer him.
  */
 function isChannel(pid: number): boolean {
-  try {
-    return execFileSync('/bin/ps', ['-p', String(pid), '-o', 'command='], { encoding: 'utf8', timeout: 5000 }).includes('src/channel.ts')
-  } catch (e) {
-    return (e as { status?: number }).status !== 1 // 1 = ps looked, and that process is gone
-  }
+  const cmd = processCommand(pid)
+  return cmd === undefined || /src[\\/]channel\.ts/.test(cmd ?? '') // undefined = could not look: counts as yes
 }
 
 export function takeRelayLock(path: string, pid = process.pid, holds = isChannel): boolean {
