@@ -18,6 +18,7 @@ import { createHash } from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
+import { lastPart } from '../platform/pathText.ts'
 
 export const ADDON_FILE = 'addon.json'
 /** in the state folder (out of the session's reach): which add-ons he said yes to, and to which contents */
@@ -128,7 +129,7 @@ function parseTask(t: any, i: number): AddonTask {
 /** Read and check one add-on folder. Throws AddonError with a plain reason; never anything else for a bad add-on. */
 export function readAddon(dir: string): Addon {
   try {
-    const name = dir.split('/').filter(Boolean).pop()!
+    const name = lastPart(dir)
     const top = lstatSync(dir)
     if (top.isSymbolicLink() || !top.isDirectory()) throw new AddonError('it is not a plain folder')
     if (!NAME_RE.test(name)) throw new AddonError('its folder name must be lowercase letters, digits and dashes')

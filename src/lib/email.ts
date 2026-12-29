@@ -19,6 +19,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { closeSync, constants as fsConstants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, extname, join, resolve, sep } from 'node:path'
+import { tilde } from '../platform/pathText.ts'
 
 export const EMAIL_FILES = { checks: 'email-checks.json', files: 'email-files', log: 'email.log' } as const
 /** Files in one email, in all (measured: 3 MB reached the tool through the hook, 10 MB did not). */
@@ -221,7 +222,7 @@ export function sizeText(n: number): string {
 /** "~/Documents" for a file's folder (he sees where each file comes from). */
 function folderOf(p: string, home = homedir()): string {
   const d = dirname(p)
-  return d === home ? '~' : d.startsWith(home + '/') ? '~' + d.slice(home.length) : d
+  return tilde(d, home)
 }
 
 /** What he reads: the whole email, exactly as it goes, then "Say yes to send it." */

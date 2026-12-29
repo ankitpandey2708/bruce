@@ -12,6 +12,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
+import { isInside } from '../platform/pathText.ts'
 
 export const HOOK_SCRIPT = 'terminal-hook.sh'
 const EVENTS = { Stop: 'stop', UserPromptSubmit: 'prompt' } as const
@@ -56,7 +57,7 @@ export function guard(path: string): void {
   while (!existsSync(dir)) { rest = rest ? join(basename(dir), rest) : basename(dir); const up = dirname(dir); if (up === dir) break; dir = up }
   const real = join(realpathSync(dir), rest)
   const tmp = realpathSync(tmpdir())
-  if (!real.startsWith(tmp + '/')) throw new Error(`refusing to change ${path} while testing (only files in ${tmp} may change)`)
+  if (!isInside(real, tmp)) throw new Error(`refusing to change ${path} while testing (only files in ${tmp} may change)`)
 }
 
 function read(path: string): { obj: Record<string, any>; indent: string | number; newline: boolean } | null | 'missing' {

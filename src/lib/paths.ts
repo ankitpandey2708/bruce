@@ -9,9 +9,10 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PRODUCT } from './product.ts'
+import { trimSep } from '../platform/pathText.ts'
 
 /** The kit's folder (where it was unzipped). fileURLToPath: a space in the path stays a space. */
-export const KIT_DIR = fileURLToPath(new URL('../..', import.meta.url)).replace(/\/$/, '')
+export const KIT_DIR = trimSep(fileURLToPath(new URL('../..', import.meta.url)))
 
 /** config.env: in the kit's folder (the installed product links each version's config.env to one shared file). */
 export const CONFIG_FILE_PATH = process.env.CLAUDE_WA_CONFIG || join(KIT_DIR, 'config.env')

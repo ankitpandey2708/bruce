@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { findProgram } from '../src/platform/bins.ts'
+import { FEATURE_NAMES, SETTINGS_FILE, SETTINGS_VERSION } from '../src/lib/features.ts'
 
 const KIT = fileURLToPath(new URL('..', import.meta.url))
 const TMUX = process.env.TMUX_BIN || findProgram('tmux')
@@ -32,6 +33,8 @@ test('a message goes from the phone through the bridge, the keeper\'s session an
   mkdirSync(join(state, 'session'), { recursive: true }); mkdirSync(home)
   writeFileSync(join(state, 'session', 'creds.json'), JSON.stringify({ standin: true, me: { id: '15550100001:1@s.whatsapp.net', name: 'Sam' } }))
   writeFileSync(join(state, 'permissions-off-accepted'), '')
+  // every optional part off: the quick talker, for one, would answer with the real Claude login of this computer
+  writeFileSync(join(state, SETTINGS_FILE), JSON.stringify({ version: SETTINGS_VERSION, features: Object.fromEntries(FEATURE_NAMES.map(f => [f, false])) }))
   writeFileSync(join(home, 'settings.json'), '{}\n')
   writeFileSync(join(home, 'session.conf'), 'MODEL=haiku\nEFFORT=low\n')
   writeFileSync(join(home, 'mcp-whatsapp.json'), JSON.stringify({ mcpServers: { whatsapp: { command: process.execPath, args: [join(KIT, 'src', 'channel.ts')],

@@ -36,8 +36,9 @@ import { TOOLS } from '../src/channel.ts'
 /** Bruce's own channel tools by name (the guard leaves them alone), and old names scheduled tasks may still use. */
 export const OWN_TOOLS = [...TOOLS.map(t => t.name), 'draft_messages', 'show_draft', 'draft_status']
 import { createServer } from 'node:net'
+import { tilde, trimSep } from '../src/platform/pathText.ts'
 
-export const KIT = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '')
+export const KIT = trimSep(fileURLToPath(new URL('..', import.meta.url)))
 export const CONFIG_FILE = 'config.env'
 export const DEFAULT_LABEL_PREFIX = `local.${PRODUCT.name}`
 
@@ -532,7 +533,7 @@ export function claudeSkill(c: KitConfig, s: KitSettings): string[] {
   try {
     const template = readFileSync(join(c.KIT_DIR, 'home', 'claude-skill.md'), 'utf8')
     const home = homedir()
-    const short = (p: string) => (p.startsWith(home + '/') ? '~' + p.slice(home.length) : p)
+    const short = (p: string) => tilde(p, home)
     // Bruce's A2A address and its token's file (the bridge's port + 2: src/lib/a2a-gateway.ts)
     const a2a = { url: `http://127.0.0.1:${Number(c.CLAUDE_WA_PORT) + 2}`, tokenFile: short(join(c.CLAUDE_WA_STATE, 'a2a-token')) }
     const o = { cli: cliPath(c.APP_DIR, home), version: CODE_VERSION, appDir: short(c.APP_DIR), a2a, home: short(c.HOME_DIR || join(c.APP_DIR, 'home')) }

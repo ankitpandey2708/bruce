@@ -22,6 +22,7 @@
 //    Terminal"); until he says yes, nothing is typed and he is told so
 
 import { execFile, spawnSync } from 'node:child_process'
+import { lastPart } from '../platform/pathText.ts'
 
 export type ProcInfo = { pid: number; pgid: number; tpgid: number; tty: string; comm: string; args: string }
 export type Run = (bin: string, args: string[], timeoutMs?: number) => { status: number | null; stdout: string; stderr: string }
@@ -66,7 +67,7 @@ export function psRecent(r: Run = run, maxAgeMs = 1000): ProcInfo[] {
 /** On a terminal, and the job in front of it (what he would be typing into). */
 export const inFront = (p: ProcInfo) => p.tty !== '??' && p.tty !== '-' && p.pgid > 0 && p.pgid === p.tpgid
 
-export const progName = (comm: string) => comm.split('/').pop() ?? comm
+export const progName = (comm: string) => lastPart(comm)
 
 /**
  * Gemini CLI and Cursor's CLI, by program and script: Gemini CLI is node running its own script (Homebrew's

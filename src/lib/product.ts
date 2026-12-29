@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { tilde, trimSep } from '../platform/pathText.ts'
 
 /**
  * name: the command and folder. repo: the private code repository (older versions update from its GitHub releases).
@@ -17,7 +18,7 @@ import { fileURLToPath } from 'node:url'
  */
 export type Product = { name: string; title: string; repo?: string; npm: string; port: number; tagline: string; formerly?: string; setup?: string; install?: string; releases?: string; source?: string; gapReports?: string; liveCount?: string }
 
-const ROOT = fileURLToPath(new URL('../..', import.meta.url)).replace(/\/$/, '')
+const ROOT = trimSep(fileURLToPath(new URL('../..', import.meta.url)))
 
 export function readProduct(root = ROOT): Product {
   const file = join(root, 'product.json')
@@ -59,7 +60,8 @@ export const CLI = (p: Product = PRODUCT) => `~/.${p.name}/current/bin/cli`
 export function cliPath(appDir: string, home = process.env.HOME ?? '', p: Product = PRODUCT): string {
   if (!appDir) return CLI(p)
   const cli = `${appDir}/current/bin/cli`
-  return home && cli.startsWith(home + '/') ? `~${cli.slice(home.length)}` : cli.includes(' ') ? `'${cli}'` : cli
+  const short = tilde(cli, home)
+  return short !== cli ? short : cli.includes(' ') ? `'${cli}'` : cli
 }
 
 /** Where it installs on a person's Mac: ~/.<name> (override: <NAME>_HOME, used by the sandbox). */

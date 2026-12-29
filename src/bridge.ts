@@ -90,6 +90,7 @@ import { GapReports, type GapKind, REFUSED_LINE, RIDE_MS, TOLD_LINE, UNSURE_LINE
 import { DEFAULT_MINUTES as TALK_DEFAULT_MINUTES, DIGEST_MS as TALK_DIGEST_MS, GROUND_MS as TALK_GROUND_MS, IMAGES_PER_MESSAGE as TALK_IMAGES_PER_MESSAGE, MAX_MINUTES as TALK_MAX_MINUTES, MAX_REPLY_CHARS as TALK_MAX_CHARS, TALK_MEDIA, TalkError, TalkForMe, type TalkCommand, type TalkWindow, MORE_WORDS, TALK_WORDS, cleanEmoji as cleanTalkEmoji, clipText, codeProblem, fromHisChats, loadTalkImage, namedLoosely, parseTalkCommand, renderDigest, renderWindow, replyProblem } from './lib/talkforme.ts'
 import { ContactError, LOOKUPS_PER_DAY, NewContacts, contactRefsOf, errText, hisOwnWords, homeCode, isContactRef, normalizePhone, numberInWords, numberLike } from './lib/new-contacts.ts'
 import { BetError, Bets, betEventText, betLine, dueLine, isBetTrigger, renderBets, scoreLine } from './lib/bets.ts'
+import { isInside, lastPart } from './platform/pathText.ts'
 
 export { STATE_DIR }
 export const DEFAULT_PORT = PORT
@@ -6948,7 +6949,7 @@ export class Bridge {
         }
       } catch {}
     }
-    const ok = roots.some(r => hinted.startsWith(r + '/')) && hinted.endsWith(`/${session}.jsonl`) && existsSync(hinted)
+    const ok = roots.some(r => isInside(hinted, r)) && lastPart(hinted) === `${session}.jsonl` && existsSync(hinted)
     return ok ? hinted : null
   }
   /** Where the transcript ends now: his yes is written after this point (Claude Code writes a prompt right after its hooks). */

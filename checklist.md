@@ -66,7 +66,7 @@ Work happens on `main`. No design or plan documents: this file is the record of 
 34. [x] End-to-end test (`test/e2e.test.ts`): stand-in WhatsApp → bridge → keeper → tmux/psmux → run-session → stand-in Claude Code (`test/support/fake-claude.ts`: the start-up question, the channel over MCP, its reply tool) → reply on the phone; passes on Windows with psmux in ~10 s
 
 ### Paths, files, permissions
-35. [ ] Replace `'/'` assumptions (`.replace(/\/$/, '')`, `startsWith(home + '/')`, `split('/')`, `':'`-joined PATH) in `src/lib/paths.ts`, `src/lib/product.ts`, `scripts/kit-config.ts`, `src/lib/email.ts`, `src/lib/addons.ts`, `src/lib/claude-hooks.ts`
+35. [x] `'/'` assumptions replaced with `src/platform/pathText.ts` (`trimSep`, `isInside`, `tilde`, `lastPart`: either separator and case-blind on Windows) in paths, product, kit-config, email, addons, claude-hooks, terminal-tab and the bridge's transcript check; the `:`-joined PATHs left are in macOS-only branches
 36. [ ] Claude Code permission-rule path form on Windows (**find out with REA**), then `scripts/kit-config.ts` deny rules + a test that a denied path is refused
 37. [ ] State folder ACL with `icacls` at setup; `src/lib/reactpick.ts` must not treat Windows' `0o666` mode as a problem
 38. [ ] `current`/`previous` links as directory junctions on Windows
