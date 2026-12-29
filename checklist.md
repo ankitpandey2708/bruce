@@ -84,7 +84,7 @@ Work happens on `main`. No design or plan documents: this file is the record of 
 46. [ ] After signing out and in, Bruce answers, reacts and puts up send checks
 47. [ ] Killing the bridge or the session brings it back by itself
 48. [ ] `status`/`stop`/`start`/`restart`/`logs`/`link`/`settings`/`uninstall` work; `uninstall` leaves nothing behind
-49. [ ] macOS CI green, including characterization tests
+49. [x] CI green on both systems (run 52522277457, 29 Dec 2026): macOS with the zsh-vs-TS characterization tests and the e2e test on tmux, Windows with psmux
 
 ## Part 2: install and updates
 50. [ ] One-line PowerShell installer (`irm … | iex`): Node 24, Claude Code, psmux, the package
