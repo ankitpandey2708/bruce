@@ -49,7 +49,9 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      # no self-update first (minutes on GitHub's Intel Macs) and no clean-up after
       - run: brew install tmux
+        env: { HOMEBREW_NO_AUTO_UPDATE: '1', HOMEBREW_NO_INSTALL_CLEANUP: '1', HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: '1' }
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
