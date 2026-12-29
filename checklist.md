@@ -72,11 +72,11 @@ Work happens on `main`. No design or plan documents: this file is the record of 
 38. [x] `src/platform/links.ts` (`setLink`/`linkTarget`/`removeLink`): `current`/`previous` as symlinks swapped by rename on macOS, directory junctions on Windows (no admin, no Developer Mode); a real folder is never removed. config.env without a file link: a version under `versions/` reads `APP_DIR/config.env` (`configFile` in `src/lib/paths.ts`). The TS CLI (40–42, 52) uses these
 
 ### Command line (`bin/cli.ts`, `src/cli/`)
-39. [ ] Characterization tests of the zsh `bin/cli` (run on the macOS machine) before each command moves to TypeScript
-40. [ ] `bin/cli.ts` dispatcher: moved commands run in TS; on Mac others go to zsh `bin/cli`; on Windows "not on Windows yet"
-41. [ ] `bin/bruce` (sh) and `bin/bruce.cmd` launchers
-42. [ ] Commands: `install` (core screens), `status`, `start`, `stop`, `restart`, `logs`, `link`, `settings`, `on`/`off`, `message`, `chats`, `claude-token`, `claude-check`, `version`, `help`, `uninstall`
-43. [ ] Windows setup offers `claude setup-token` (interactive sign-ins expire in days) and stores it with keyring
+39. [x] Characterization tests (`test/cli.test.ts`): version, help, unknown command, status (not installed, default), uninstall (not installed, --yes needed), start without the yes, claude-token without a terminal, settings/on/off, logs, sandbox refusal; written as literals from the zsh code, run against zsh `bin/cli` and `bin/cli.ts` on macOS, against `cli.ts` on Windows
+40. [x] `bin/cli.ts` dispatcher (`src/cli/`: ctx, core, commands, tty, install): moved commands run in TS on both systems; on macOS the rest go to zsh `bin/cli` (install/repair too, until task 60); on Windows "not on Windows yet"
+41. [x] `bin/bruce.cmd` (CRLF via .gitattributes): runs this version's `cli.ts` with NODE_BIN from config.env, exit code passed through (`call exit /b %%errorlevel%%`), never re-read after node ends; setup puts a one-line shim in WindowsApps (on PATH, user-writable, never someone else's file). `bin/bruce` stays zsh: it is the macOS installer entry (Part 2 replaces it)
+42. [x] Commands in TS: status, start, stop, restart, logs, link, settings, on/off, message, chats, claude-token, claude-check, version, help, uninstall, again; Windows `install`/`repair` core screens (Windows build check, psmux 3.4.0 pinned zip + SHA-256 into APP\tools when missing, Claude Code, packages via npm-cli.js, junctions, config, background Claude check, WhatsApp link, start, apps, finish). Old chats, voice notes, hourly updates said as not on Windows yet (Parts 2–3). Windows `stop` disables the tasks (they stay stopped after a restart; `start` brings them back)
+43. [x] Windows setup offers `claude setup-token` (sign-ins there end within days), stored in Credential Manager via `@napi-rs/keyring` (`TOKEN_KEYCHAIN=bruce/claude-token` in config.env); `claude-token` works on Windows even while the login still answers
 44. [ ] "Mac"/"PC" wording in core messages and `home/CLAUDE.template.md` (`<!-- os: mac -->` / `<!-- os: windows -->` markers)
 
 ### Part 1 is done when

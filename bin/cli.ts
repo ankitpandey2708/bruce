@@ -1,0 +1,66 @@
+// The product's command line (`<name> <command>`), on macOS and Windows. Commands moved to TypeScript run here; on a
+// Mac the rest still go to bin/cli (zsh) until they move too; on Windows those say they are not there yet.
+// With no terminal (an agent runs it, or <NAME>_PLAIN=1) it prints plain lines and asks nothing.
+import { spawnSync } from 'node:child_process'
+import { existsSync, lstatSync } from 'node:fs'
+import { join } from 'node:path'
+import { CliExit, ensureLogs, makeCtx, out, sandboxProblem, type Ctx } from '../src/cli/ctx.ts'
+import * as cmd from '../src/cli/commands.ts'
+
+/** Every command bin/cli knows: the ones not moved yet go there (macOS). */
+const ZSH_ONLY = ['update', 'update-timer', 'rollback', 'history', 'awake', 'open-whatsapp', 'files', 'session-question', 'session-answer',
+  'apps', 'browser', 'vault', 'voice-setup', 'get-node', 'check-name']
+
+async function install(ctx: Ctx, args: string[]): Promise<number> {
+  if (!ctx.win) return zsh(ctx, ['install', ...args])
+  const { install: winInstall } = await import('../src/cli/install.ts')
+  return winInstall(ctx, args)
+}
+
+function zsh(ctx: Ctx, argv: string[]): number {
+  return spawnSync('/bin/zsh', [join(ctx.root, 'bin', 'cli'), ...argv], { stdio: 'inherit', env: ctx.env }).status ?? 1
+}
+
+export async function run(argv: string[], ctx: Ctx = makeCtx()): Promise<number> {
+  const problem = sandboxProblem(ctx)
+  if (problem) { process.stderr.write(problem + '\n'); return 90 }
+  if (ctx.standin) ctx.env.CLAUDE_WA_STANDIN = '1' // a stand-in WhatsApp for every process this starts
+  try { if (lstatSync(join(ctx.app, 'current')).isSymbolicLink()) ensureLogs(ctx) } catch {}
+  const [c = 'status', ...args] = argv
+  switch (c) {
+    case 'status': return cmd.status(ctx)
+    case 'install': case 'repair': return install(ctx, args)
+    case 'again': { const r = await cmd.again(ctx); return r === -2 ? install(ctx, []) : r }
+    case 'uninstall': return cmd.uninstall(ctx, args)
+    case 'link': return cmd.link(ctx)
+    case 'start': return cmd.start(ctx)
+    case 'stop': return cmd.stopCmd(ctx)
+    case 'restart': return cmd.restart(ctx)
+    case 'logs': return cmd.logs(ctx)
+    case 'settings': return cmd.settings(ctx)
+    case 'on': case 'off': return cmd.onOff(ctx, c, args)
+    case 'message': case 'chats': return cmd.message(ctx, c, args)
+    case 'claude-check': return cmd.claudeCheck(ctx)
+    case 'claude-token': return cmd.claudeToken(ctx)
+    case 'version': case '--version': case '-v': out(ctx).say(`${ctx.title} ${ctx.version}`); return 0
+    case 'help': case '--help': case '-h': cmd.help(ctx); return 0
+  }
+  if (ZSH_ONLY.includes(c)) {
+    if (!ctx.win) return zsh(ctx, [c, ...args])
+    out(ctx).say(`${ctx.name} ${c} is not on Windows yet.`)
+    return 2
+  }
+  out(ctx).say(`Unknown command: ${c}`)
+  cmd.help(ctx)
+  return 2
+}
+
+if (process.argv[1] && /[\\/]cli\.ts$/.test(process.argv[1])) {
+  let code: number
+  try { code = await run(process.argv.slice(2)) } catch (e) {
+    if (!(e instanceof CliExit)) throw e
+    code = e.code
+  }
+  process.exitCode = code
+  void existsSync
+}

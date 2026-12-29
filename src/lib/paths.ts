@@ -29,14 +29,16 @@ export const CONFIG_FILE_PATH = configFile(KIT_DIR)
 
 /** config.env, as setup wrote it (so `node scripts/…` from his own shell sees the same folder and port as the services). */
 function fromConfig(): Record<string, string> {
-  try {
-    const out: Record<string, string> = {}
-    for (const line of readFileSync(CONFIG_FILE_PATH, 'utf8').split('\n')) {
-      const m = line.match(/^([A-Z_]+)="((?:[^"\\]|\\.)*)"\s*$/)
-      if (m) out[m[1]!] = m[2]!.replace(/\\(.)/g, '$1')
-    }
-    return out
-  } catch { return {} }
+  try { return parseConfig(readFileSync(CONFIG_FILE_PATH, 'utf8')) } catch { return {} }
+}
+/** config.env's KEY="value" lines (what `source config.env` gave the zsh scripts). */
+export function parseConfig(text: string): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const line of text.split(/\r?\n/)) {
+    const m = line.match(/^([A-Z_]+)="((?:[^"\\]|\\.)*)"\s*$/)
+    if (m) out[m[1]!] = m[2]!.replace(/\\(.)/g, '$1')
+  }
+  return out
 }
 const CONFIG = process.env.CLAUDE_WA_NO_CONFIG ? {} : fromConfig()
 /** Every value in config.env (what the zsh scripts got from `source config.env`). */
