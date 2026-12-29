@@ -22,6 +22,16 @@ const dry = process.argv.includes('--dry-run'), ci = process.argv.includes('--ci
 const sh = (cmd: string, args: string[]) => execFileSync(cmd, args, { cwd: ROOT, encoding: 'utf8' }).trim()
 const fail = (s: string): never => { console.error(`release: ${s}`); process.exit(1) }
 
+/** What the release page says: the one line to paste on each system (nothing here is downloaded by hand). */
+export function releaseNotes(v: string, releases: string): string {
+  return [`Bruce ${v}`, '', 'Nothing to download by hand: paste one line, and it fetches and checks the rest.', '',
+    '**Mac** (in Terminal):', '```', `curl -fsSL ${releases}/latest/download/install.sh | bash`, '```', '',
+    '**Windows** (in PowerShell):', '```', `irm ${releases}/latest/download/install.ps1 | iex`, '```', '',
+    'Already installed? It updates itself every hour.', '',
+    'The files below are what those lines use: `install.sh` (Mac) and `install.ps1` (Windows) are the installers,',
+    `\`bruce-${v}.tgz\` is the program they fetch (checked against its \`.sha256\`), and \`latest.json\` tells installs and updates which version is newest.`].join('\n')
+}
+
 /** owner/name of the releases repo, from its https://github.com/OWNER/NAME/releases link. */
 export function releasesRepo(url: string): string {
   const m = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/releases\/?$/.exec(url)
@@ -55,7 +65,7 @@ function main(): void {
   for (const f of files) if (!existsSync(f)) fail(`missing from the build: ${f}`)
   if (dry) { console.log(`dry run: v${v} built, not published (${repo})`); return }
   // the tag is this very commit (in GitHub's run, the one its tests just passed)
-  sh('gh', ['release', 'create', `v${v}`, '-R', repo, '--target', sh('git', ['rev-parse', 'HEAD']), '--title', `${v}`, '--notes', `Bruce ${v}. Install: see the README.`, '--latest', ...files])
+  sh('gh', ['release', 'create', `v${v}`, '-R', repo, '--target', sh('git', ['rev-parse', 'HEAD']), '--title', `${v}`, '--notes', releaseNotes(v, `https://github.com/${repo}/releases`), '--latest', ...files])
   console.log(`published v${v}: https://github.com/${repo}/releases/tag/v${v}`)
 }
 
