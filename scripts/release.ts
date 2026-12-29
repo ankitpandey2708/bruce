@@ -2,12 +2,12 @@
 //
 //   node scripts/release.ts           -> checks, builds (scripts/pack.ts), publishes v<version> with its files
 //   node scripts/release.ts --dry-run -> checks and builds only
-//   node scripts/release.ts --ci      -> GitHub's own run, after its tests passed on both systems in that run
+//   node scripts/release.ts --ci      -> GitHub's own run, after its Windows tests passed in that run
 //                                       (.github/workflows/test.yml): a version already out is nothing to do
 //
 // Normally GitHub publishes by itself: raise the version in package.json and push to main. By hand, it is refused
 // unless: no uncommitted changes, on main, main pushed, this version not released yet, and GitHub's run for this
-// commit passed on both systems (the tests are not run again here: that run is the gate). What a release holds: <name>-<v>.tgz, its .sha256,
+// commit passed (the tests are not run again here: that run is the gate). What a release holds: <name>-<v>.tgz, its .sha256,
 // latest.json (what installs and updates read), install.sh and install.ps1. GitHub's "latest" release is what
 // .../releases/latest/download/... points at, so the newest release is marked latest.
 
@@ -43,7 +43,7 @@ function main(): void {
     sh('git', ['fetch', '-q', 'origin', 'main'])
     const head = sh('git', ['rev-parse', 'HEAD'])
     if (head !== sh('git', ['rev-parse', 'origin/main'])) fail('main is not pushed (or is behind origin)')
-    // GitHub's run for this very commit, on both systems
+    // GitHub's run for this very commit, (it must have passed)
     const runs = JSON.parse(sh('gh', ['run', 'list', '--commit', head, '--json', 'conclusion,status,name', '--limit', '5']))
     if (!runs.some((r: { conclusion: string }) => r.conclusion === 'success')) fail(`GitHub's tests have not passed for ${head.slice(0, 7)} yet (gh run list --commit ${head})`)
   }

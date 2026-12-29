@@ -1,6 +1,6 @@
 name: test
 
-# Tests on Windows and macOS. On main, once both pass, a version not released yet is published (scripts/release.ts --ci):
+# Tests on Windows and macOS. On main, once Windows passes, a version not released yet is published (scripts/release.ts --ci):
 # releasing = raise the version in package.json and push.
 on:
   push:
@@ -50,7 +50,9 @@ jobs:
       - run: npm test
 
   release:
-    needs: [windows, macos]
+    # Windows only (the user's call, 29 Dec): GitHub's Mac machines can sit queued for an hour. The Mac tests still run
+    # and show their result; a Mac failure is fixed in the next version. Put macos back here once Mac users install from here.
+    needs: [windows]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: windows-latest   # where the build is proven (scripts/pack.ts)
     timeout-minutes: 10
