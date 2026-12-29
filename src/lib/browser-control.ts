@@ -166,7 +166,7 @@ export function importedText(r: ImportResult): string {
     case 'timeout': return 'Nobody clicked Allow on the Mac in 10 minutes, so nothing was copied. Say copy my logins when you\'re at your Mac.'
     case 'no-chrome': case 'no-key': return 'I can\'t find Chrome\'s logins on this Mac (Google Chrome; Safari\'s can\'t be copied), so there is nothing to copy. To sign in to a site in my browser, say sign me in to the site, like sign me in to linkedin.com, when you\'re at your Mac.'
     case 'no-profile': return `I can't find a Chrome profile by that name.${r.profiles?.length ? ` Yours: ${r.profiles.join(', ')}. Say copy my logins from ${r.profiles[0]}, for example.` : ''}`
-    case 'signing-in': return 'A sign-in window is open on your Mac. Quit it (Cmd-Q) first, then say copy my logins.'
+    case 'signing-in': return `A sign-in window is open on your Mac. Quit it (${process.platform === 'win32' ? 'Alt-F4' : 'Cmd-Q'}) first, then say copy my logins.`
     case 'cancelled': return ''
     case 'not-running': case 'not-ours': return 'My browser isn\'t running right now, so nothing was copied. Say copy my logins again in a few minutes.'
     default: return 'Copying the logins failed, so nothing was copied. Say copy my logins to try again.'

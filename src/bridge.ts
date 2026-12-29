@@ -7526,7 +7526,7 @@ export class Bridge {
         }
         const r = await this.d.browser.signIn(u.url)
         if (!r.ok) throw new BridgeError(500, `the sign-in window did not open${r.error ? `: ${r.error}` : ''}`)
-        const said = `A sign-in window for ${u.host} is opening on your Mac. Sign in there, then quit it with Cmd-Q. It closes by itself in 10 minutes, and the login stays in my browser.`
+        const said = `A sign-in window for ${u.host} is opening on your Mac. Sign in there, then quit it with ${process.platform === 'win32' ? 'Alt-F4' : 'Cmd-Q'}. It closes by itself in 10 minutes, and the login stays in my browser.`
         await this.sendSelf(said, undefined, 'msg', true, 'notice')
         log('browser_sign_in', { host: u.host })
         return json(res, 200, { text: `${said} ${TOLD} Until he quits it (10 minutes at most) your browser tools can't reach the browser: wait for him to say he's done.` })
