@@ -31,15 +31,12 @@ test('the shipped rules render on Windows with no Apple-only line and no "Mac" l
   assert.match(forOs(t, 'darwin'), /DEVELOPER_DIR/)
 })
 
-test('the welcome on Windows: no people notes before old chats exist there, and the sign-in note when there is no long-lived one', { skip: process.platform !== 'win32' }, async () => {
-  const { welcomeMessages, TOKEN_NOTE, OLD_CHATS_STEP } = await import('../src/lib/onboarding.ts')
+test('the welcome on Windows: no people notes before old chats exist there, and nothing about sign-ins', { skip: process.platform !== 'win32' }, async () => {
+  const { welcomeMessages, OLD_CHATS_STEP } = await import('../src/lib/onboarding.ts')
   const { DEFAULTS } = await import('../src/lib/features.ts')
   const s = structuredClone(DEFAULTS); s.features.people = true
-  const note = TOKEN_NOTE('C:\\x\\bruce.cmd')
-  const m = welcomeMessages('Sam', s, { first: true, tokenNote: note })
-  assert.ok(!m.join('\n').includes('People notes are on'))
-  assert.equal(m.at(-1), note)
-  assert.ok(note.includes('C:\\x\\bruce.cmd claude-token'))
-  assert.equal(welcomeMessages('Sam', s, { first: true }).length, m.length - 1)
+  const m = welcomeMessages('Sam', s, { first: true }).join('\n')
+  assert.ok(!m.includes('People notes are on'))
+  assert.ok(!/sign-in|claude-token/i.test(m))
   assert.equal(OLD_CHATS_STEP(false, 'Old chats'), "Old chats isn't on Windows yet.")
 })

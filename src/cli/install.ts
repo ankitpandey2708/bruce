@@ -100,7 +100,6 @@ export async function install(ctx: Ctx, _args: string[]): Promise<number> {
     }
   }
   o.ok('Claude answers from the background')
-  await offerToken(ctx, o)
   o.doneAdd(o.okLine('Your PC is ready', 'Node, tmux, Claude Code'))
 
   // 3. WhatsApp
@@ -219,18 +218,6 @@ export function linkCommand(ctx: Ctx): string {
  *  errorlevel after the command ends, so its exit code passes through. */
 export const launcherShim = (target: string) => `@"${target}" %* & call exit /b %%errorlevel%%\r\n`
 
-/** Windows: interactive Claude sign-ins expire in days; a long-lived one keeps the background working. Asked once. */
-async function offerToken(ctx: Ctx, o: Out): Promise<void> {
-  if (ctx.c.TOKEN_KEYCHAIN || ctx.standin) return
-  if (!ctx.fancy) { o.say(`  (Claude sign-ins on Windows end within days: for a long-lived one just for ${ctx.title}, the person runs ${ctx.me} claude-token in a terminal window.)`); return }
-  const r = await ask(ctx, o, `Keep ${ctx.title} signed in to Claude?`, `A Claude sign-in on Windows ends within days; a long-lived one keeps ${ctx.title} answering. (Email and calendar connectors don't load with it.)`,
-    ['Yes, make one|a browser page: Authorize, then paste the code here', `Not now|${ctx.me} claude-token any time`])
-  if (r !== 1) return
-  spawnSync(findClaude(ctx), ['setup-token'], { stdio: 'inherit' })
-  o.say('')
-  if (await claudeFallback(ctx, true)) o.ok('a long-lived Claude sign-in, kept in Windows Credential Manager')
-  else o.warn('no long-lived sign-in yet', `${ctx.me} claude-token any time`)
-}
 
 async function appsScreen(ctx: Ctx, o: Out): Promise<void> {
   kit(ctx, cur(ctx, 'scripts', 'apps.ts'), ['scan'], { capture: true, log: true })

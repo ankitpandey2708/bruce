@@ -54,12 +54,12 @@ import { BIG_TAIL_BYTES, type LostAction, type LostTarget, MAX_TODO, REPLY_SLACK
 import { transcriptTail } from './lib/claude-blocked.ts'
 import { CLAUDE_BIN, ClaudeAuth, TOKEN_FILE, makePicker, type Picker } from './lib/reactpick.ts'
 import { ccdState } from './lib/ccd.ts'
-import { APP_DIR, CLAUDE_CONFIG_DIR, CONFIG_FILE_PATH, HOME_DIR, isMain, KIT_DIR, PORT, SESSION_TRANSCRIPTS, STANDIN, STATE_DIR, TMUX_NAME, TOKEN_KEYCHAIN } from './lib/paths.ts'
+import { APP_DIR, CLAUDE_CONFIG_DIR, CONFIG_FILE_PATH, HOME_DIR, isMain, KIT_DIR, PORT, SESSION_TRANSCRIPTS, STANDIN, STATE_DIR, TMUX_NAME } from './lib/paths.ts'
 import { type AllOn, CHAT_LABELS, CODE_VERSION, DEFAULTS, type Feature, FEATURE_NAMES, HEADS_UP_LABEL, type KitSettings, allOnDue, allOnLine, commitAllOn, isEaTask, isOn, isSettingsAsk, markAllOnTold, parseSwitch, readAllOn, readSettings, ruleOn, writeSettings } from './lib/features.ts'
 import { RULE_NAMES, type Rule, isRulesAsk, parseRule, ruleAskText, ruleChangedText, ruleLabel, ruleNamed, rulesText } from './lib/rules.ts'
 import { type How, type Offer, afterUpdate, keptText, labelOfKey, openOffers, parseTakeNew, readLedger, recordChoice, tookNew, withValue } from './lib/your-changes.ts'
 import { SPAM_WINDOW_MS, coldRefusal } from './lib/spam.ts'
-import { TOKEN_NOTE, firstName, isGreeting, labelOf, settingsText, switchedText, welcomeMessages } from './lib/onboarding.ts'
+import { firstName, isGreeting, labelOf, settingsText, switchedText, welcomeMessages } from './lib/onboarding.ts'
 import { type Blocked, blockedParts } from './lib/can-work.ts'
 import { type Agent, type AgentKind, type AgentSources, AgentWatcher, type ChatEvent, WHOLE_AT_ONCE, chatList, chatMessage, codexAnswer, isAgentsAsk, listAgents, oneLine, renderAgents, renderWorking, showAsk, showMessage, whoIs } from './lib/agents.ts'
 import { A2AAgents, A2AError, cleanWords, secretProblem } from './lib/a2a.ts'
@@ -67,7 +67,7 @@ import { BRIDGE_MARK as PEER_STRIP_1, SEND_MARK as PEER_STRIP_2 } from './lib/dr
 import { type TypeResult, typeIntoTab as typeIntoTabImpl } from './lib/terminal-tab.ts'
 import { A2AGateway, A2A_TOKEN_FILE, type Delivery, gatewayPort } from './lib/a2a-gateway.ts'
 import { Callers, Exchanges, LineBatcher, TALK, TalkBudget, calledBy } from './lib/talk-budget.ts'
-import { CLI, PRODUCT, cliPath } from './lib/product.ts'
+import { CLI, PRODUCT } from './lib/product.ts'
 import { PEOPLE_OFF_TEXT, estimateInChild, peopleOnText } from './lib/people-estimate.ts'
 import { type Addon, AddonError, type AddonState, NAME_RE, addonsDirFor, firstDue, loadAddons, matchAddon, pruneRemoved, readAddon, readApprovals, removeAddon, runTests, sayRepeat, taskLabel, taskText, writeApprovals } from './lib/addons.ts'
 import { classify } from './lib/approval.ts'
@@ -2741,8 +2741,7 @@ export class Bridge {
       rmSync(due, { force: true }) // first: a restart mid-welcome must not say it twice
       const first = !this.store.getMeta('welcomed') // a re-link (repair, a logged-out phone) is welcomed again, but nothing is "tonight" then
       this.store.setMeta('welcomed', new Date(this.now()).toISOString())
-      const tokenNote = process.platform === 'win32' && !process.env.CLAUDE_WA_TOKEN_KEYCHAIN && !TOKEN_KEYCHAIN ? TOKEN_NOTE(cliPath(APP_DIR)) : undefined
-      for (const m of welcomeMessages(firstName(raw?.pushName), this.settings, { historyReady: this.d.historyReady?.(), first, tokenNote })) await this.sendSelf(m, undefined, 'msg', true, 'notice')
+      for (const m of welcomeMessages(firstName(raw?.pushName), this.settings, { historyReady: this.d.historyReady?.(), first })) await this.sendSelf(m, undefined, 'msg', true, 'notice')
       log('welcomed', {})
       if (isGreeting(text)) return this.consume(ev, 'welcome')
       return false // a real ask that came first still goes to the session

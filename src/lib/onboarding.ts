@@ -24,7 +24,7 @@ export function firstName(pushName: unknown): string | null {
  * `historyReady` false = old chats are switched on but this Mac can't read them yet (the history helper's switch).
  * `first` false = this Mac was linked before and welcomed then (a re-link): the people notes paragraph is not said again.
  */
-export function welcomeMessages(name: string | null, s: KitSettings, o: { historyReady?: boolean; first?: boolean; tokenNote?: string } = {}): string[] {
+export function welcomeMessages(name: string | null, s: KitSettings, o: { historyReady?: boolean; first?: boolean } = {}): string[] {
   // the browser rides on the first bullet, so build your own feature gets one of its own and the welcome stays at five
   // (his "highlight the build any feature you want proactively", 30 Nov 2026; a bullet is at most 37 characters)
   const can: string[] = [isOn(s, 'browser') ? 'Work on your laptop, browser too' : 'Work on your laptop for you']
@@ -48,15 +48,11 @@ export function welcomeMessages(name: string | null, s: KitSettings, o: { histor
       // people notes start on (0.6.0): the first read uses part of their Claude plan, so a new install hears it once,
       // here. Said whenever the switch is on, also while old chats are still off (setup from the Claude app turns them
       // on after this welcome): then it says the read waits for them.
-      // Windows has no old chats yet (checklist task 55), so people notes can't start: not said till they can
+      // Windows has no old chats yet (checklist task 54), so people notes can't start: not said till they can
       + (s.features.people && o.first !== false && process.platform !== 'win32' ? `\n\n${PEOPLE_WELCOME(isOn(s, 'people') && o.historyReady !== false)}` : ''),
-    // Windows with no long-lived sign-in yet: the bridge's own words, with the one command (TOKEN_NOTE)
-    ...(o.tokenNote ? [o.tokenNote] : []),
   ]
 }
 
-/** Windows: Claude's own sign-in there ends within days; the long-lived one is one command at the PC. */
-export const TOKEN_NOTE = (cmd: string) => `Your Claude sign-in on this PC ends within days, and then I can't answer. To keep me answering: at your PC, open a terminal and run: ${cmd} claude-token (click Authorize in the browser page, then paste the code it shows).`
 
 /** The welcome's line about people notes: on, when the first read happens, what it costs, how to stop it. */
 export const PEOPLE_WELCOME = (tonight: boolean) =>

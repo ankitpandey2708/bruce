@@ -268,7 +268,7 @@ export const HISTORY_NEEDS_FDA = 'WhatsApp history can\'t be read yet: the histo
   + 'Replies to him still work. Tell him in one line.'
 
 export const HISTORY_NEEDS_HELPER = process.platform === 'win32'
-  // Windows: old chats come through WhatsApp for Windows (checklist task 55); until then there is nothing to set up
+  // Windows: old chats come through WhatsApp for Windows (checklist task 54); until then there is nothing to set up
   ? 'WhatsApp history can\'t be read on Windows yet. '
     + 'Nothing for him to install or set up now. Replies to him still work. Tell him in one line.'
   : 'WhatsApp history can\'t be read: the history helper is not installed on this Mac '

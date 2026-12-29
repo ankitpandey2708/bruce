@@ -85,7 +85,7 @@ These wait for the person (a code to scan, a switch to flip), longer than one co
 - Its Claude sign-in ("fix {{TITLE}}'s sign-in", after WhatsApp told them Claude needs them to sign in again): do the section "Fix Bruce's sign-in" of {{SETUP}}.
 <!-- /os -->
 <!-- os: windows -->
-- Its Claude sign-in ("fix {{TITLE}}'s sign-in", or a sign-in that ends within days): it needs a long-lived sign-in, made in a terminal window of its own (a token never goes through a chat). Open one: `cmd /c start "" cmd /k {{CLI}} claude-token`. Say: "A window opened: press Enter, click Authorize in the browser page, then copy the code it shows and paste it in that window." Then `{{CLI}} claude-check` says whether Claude answers from the background.
+- Its Claude sign-in ("fix {{TITLE}}'s sign-in", after WhatsApp told them Claude needs them to sign in again): they sign in again in a terminal window of its own: `cmd /c start "" cmd /k claude auth login`. Say: "A window opened: sign in to Claude in the browser page it opens." Then `{{CLI}} claude-check` says whether Claude answers from the background. Only if they ask for a sign-in that doesn't end (a long-lived one just for {{TITLE}}): `cmd /c start "" cmd /k {{CLI}} claude-token`.
 <!-- /os -->
 - Keep this Mac awake for it while it is plugged in (no password): `{{CLI}} awake on`; let it sleep again: `{{CLI}} awake off`. In WhatsApp they can say "keep my Mac awake" or "let my Mac sleep". With the lid shut it still sleeps: for that, {{SETUP}}'s section "Keep this Mac awake" offers lfg.
 - Voice notes not working ("set up {{TITLE}}'s voice notes"): do the section "Voice notes" of {{SETUP}}.
