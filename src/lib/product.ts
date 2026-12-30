@@ -10,8 +10,7 @@ import { tilde, trimSep } from '../platform/pathText.ts'
 
 /**
  * name: the command and folder. repo: the private code repository (older versions update from its GitHub releases).
- * npm: the package's name (its file is <npm>-<version>.tgz). It was on npm until 0.13.0; his words, 25 Dec 2026: "I don't
- * want it on NPM." install: the line people run in Terminal. releases: where installs and updates come from, laid out like
+ * npm: the package's name (its file is <npm>-<version>.tgz). install: the line people run in Terminal. releases: where installs and updates come from, laid out like
  * a GitHub repo's releases (his site keeps them; the only place since 28 Dec 2026). source: the repository the release
  * run is made in. Releases are made by .github/workflows/test.yml (scripts/release.ts) in this repo, whose code is public.
  */
