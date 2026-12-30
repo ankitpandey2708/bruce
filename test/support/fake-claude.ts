@@ -9,6 +9,13 @@ import { createInterface } from 'node:readline'
 
 const args = process.argv.slice(2)
 if (args[0] === 'mcp' || args[0] === '--version') process.exit(0) // the apps scan and version checks: nothing to report
+// a one-shot quick talker call (`-p`, src/lib/reactpick.ts haikuArgs), as setup makes to see Claude answers from the
+// background: one answer in the talker's shape (src/lib/talker.ts parseTalk), after reading what it was given
+if (args.includes('-p')) {
+  process.stdin.resume(); process.stdin.on('data', () => {})
+  process.stdin.on('end', () => { console.log(JSON.stringify({ route: 'chat', emoji: '👍', say: 'hi' })); process.exit(0) })
+  await new Promise(() => {})
+}
 const cfg = JSON.parse(readFileSync(args[args.indexOf('--mcp-config') + 1]!, 'utf8')).mcpServers.whatsapp
 const server = spawn(cfg.command, cfg.args, { env: { ...process.env, ...cfg.env }, stdio: ['pipe', 'pipe', 'inherit'] })
 let id = 0

@@ -37,6 +37,37 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
+  install:
+    # The whole setup on Windows (test/install-win.test.ts): a built release through the one-line installer, setup to
+    # the end with real Task Scheduler jobs, then status, repair and an uninstall that leaves nothing. As Batcave's e2e
+    # job: only when what setup runs changed (or a run by hand), and a release waits for it. psmux is left to setup to
+    # fetch, as on a person's PC.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Did setup change?
+        id: changed
+        shell: bash
+        run: |
+          before='${{ github.event.before }}'
+          if [ '${{ github.event_name }}' != push ] || [ -z "$before" ] || [ "$before" = 0000000000000000000000000000000000000000 ] || ! git cat-file -e "$before" 2>/dev/null; then echo run=true >> "$GITHUB_OUTPUT"; exit 0; fi
+          if git diff --name-only "$before" HEAD | grep -qE '^(installer/|bin/|src/cli/|src/platform/|scripts/(kit-config|supervise|pack|session-keeper|run-session|try-talker|features|apps|heads-up)\.ts$|package(-lock)?\.json$|test/install-win\.test\.ts$|test/support/|\.github/workflows/test\.yml$)'; then echo run=true >> "$GITHUB_OUTPUT"; else echo run=false >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-node@v5
+        if: steps.changed.outputs.run == 'true'
+        with:
+          node-version: 24
+          cache: npm
+      - if: steps.changed.outputs.run == 'true'
+        run: npm ci
+      - name: Setup, end to end
+        if: steps.changed.outputs.run == 'true'
+        run: node --test test/install-win.test.ts
+        env:
+          BRUCE_INSTALL_TEST: '1'
+
   macos:
     if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
     # Intel: GitHub's Apple-silicon Macs were out of capacity (29 Dec 2026: no machine for any Mac job since 15:30,
@@ -109,7 +140,7 @@ jobs:
   release:
     # Windows only (the user's call, 29 Dec): GitHub's Mac machines can sit queued for an hour. The Mac tests still run
     # and show their result; a Mac failure is fixed in the next version. Put macos back here once Mac users install from here.
-    needs: [windows, helper]   # the helper for this source is out before a release takes it
+    needs: [windows, helper, install]   # the helper for this source is out before a release takes it; setup end to end passed
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: windows-latest   # where the build is proven (scripts/pack.ts)
     timeout-minutes: 10

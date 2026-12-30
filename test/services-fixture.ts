@@ -15,5 +15,6 @@ export const ENV = { HOME: '/Users/sam', USER: 'sam', LOGNAME: 'sam', PATH: '/op
 
 export const slash = (s: string) => s.replace(/\\/g, '/')
 
-/** The values that come from the machine running the test, out of a launchd file: HOME, USER, LOGNAME and PATH. */
-export const neutral = (plist: string) => slash(plist).replace(/<key>(HOME|USER|LOGNAME|PATH)<\/key><string>[^<]*<\/string>/g, '<key>$1</key><string>{$1}</string>')
+/** The values that come from the machine running the test, out of a launchd file: HOME, USER, LOGNAME and PATH (and
+ *  USERPROFILE, which only Windows has, left out). */
+export const neutral = (plist: string) => slash(plist).replace(/<key>USERPROFILE<\/key><string>[^<]*<\/string>/g, '').replace(/<key>(HOME|USER|LOGNAME|PATH)<\/key><string>[^<]*<\/string>/g, '<key>$1</key><string>{$1}</string>')

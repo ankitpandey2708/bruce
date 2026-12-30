@@ -245,6 +245,9 @@ export function serviceEnv(c: KitConfig): Record<string, string> {
     CLAUDE_WA_PORT: c.CLAUDE_WA_PORT,
     CLAUDE_WA_TMUX_NAME: c.CLAUDE_WA_TMUX_NAME,
   }
+  // Windows: the profile folder too, as setup saw it (the same folder on a real install). Task Scheduler gives a job the
+  // person's own otherwise, and psmux keeps its sessions under it: a sandbox's session must be where its uninstall looks.
+  if (process.platform === 'win32') env.USERPROFILE = homedir()
   if (c.CLAUDE_BIN) env.CLAUDE_WA_CLAUDE_BIN = c.CLAUDE_BIN
   if (c.TMUX_BIN) env.TMUX_BIN = c.TMUX_BIN
   if (c.WHISPER_BIN) env.CLAUDE_WA_WHISPER_BIN = c.WHISPER_BIN
