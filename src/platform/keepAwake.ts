@@ -2,9 +2,8 @@
 // macOS: `caffeinate -s -w <pid>` (only on AC power; the lid shut still sleeps). Windows: a hidden PowerShell that holds
 // SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED) and waits for that process to end
 // (Windows lets go of the request by itself when the holder ends, however it ends). The display too, as lfg's
-// `caffeinate -d`: on a Modern Standby laptop (S0 low power idle, no S3) the screen's idle timeout is what starts standby,
-// and system-required alone does not stop that (seen on this PC, 30 Dec: lid shut and set to do nothing, standby 5
-// minutes later, "Reason: Idle Timeout", network off). Keep-awake ends by itself after 3 hours (src/lib/mac.ts).
+// `caffeinate -d`. With the lid shut on a Modern Standby laptop neither request is enough (30 Dec, this PC): the idle
+// timers are what keep it up then, set to never for the while (src/platform/lid.ts). Ends after 3 hours (src/lib/mac.ts).
 
 export function keepAwakeCommand(pid: number, platform: NodeJS.Platform = process.platform): [string, string[]] {
   if (platform !== 'win32') return ['/usr/bin/caffeinate', ['-s', '-w', String(pid)]]

@@ -1,6 +1,6 @@
 {
   "name": "bruce",
-  "version": "0.1.19",
+  "version": "0.1.20",
   "description": "The most powerful personal assistant on your phone, on WhatsApp. Runs on your Mac: you message yourself, and your Mac does the work.",
   "private": true,
   "type": "module",

@@ -8,22 +8,27 @@ import { join } from 'node:path'
 import { LID_FILE, lidFor, lidNow, type Run } from '../src/platform/lid.ts'
 import { AWAKE_HOURS, KEEP_AWAKE_FILE, KeepAwake, awakeEndingWin, awakeHours, awakeOn, awakeOnWin, awakeWords, clockWords, readSwitch } from '../src/lib/mac.ts'
 
-/** A stand-in powercfg: the lid on the charger (ac) and on battery (dc), every call noted. `lid: false` = this PC has
- *  no lid at all. */
-function fakePowercfg(start: number, o: { lid?: boolean; failSet?: boolean; dc?: number } = {}) {
-  let ac = start, dc = o.dc ?? start
+/** A stand-in powercfg: the lid and the three idle timers, on the charger (ac) and on battery (dc), every call noted.
+ *  `lid: false` = powercfg says nothing of any of them; `timers` = the timers' seconds (300 unless said). */
+function fakePowercfg(start: number, o: { lid?: boolean; failSet?: boolean; dc?: number; timers?: number; locked?: number } = {}) {
+  const t = o.timers ?? 300, vals: Record<string, { ac: number; dc: number }> = {
+    LIDACTION: { ac: start, dc: o.dc ?? start }, VIDEOIDLE: { ac: t, dc: t }, STANDBYIDLE: { ac: t, dc: t }, VIDEOCONLOCK: { ac: o.locked ?? 30, dc: o.locked ?? 30 },
+  }
+  const hex = (n: number) => '0x' + n.toString(16).padStart(8, '0')
   const calls: string[][] = []
   const run: Run = args => {
     calls.push(args)
+    const v = vals[args[3]]
     if (args[0] === '/qh') {
-      if (o.lid === false) return { status: 0, stdout: 'Power Scheme GUID: 381b  (Balanced)\n  Subgroup GUID: 4f97  (Power buttons and lid)\n' }
-      return { status: 0, stdout: `    Power Setting GUID: 5ca8  (Lid close action)\n      Possible Setting Index: 000\n      Possible Setting Index: 001\n    Current AC Power Setting Index: 0x0000000${ac}\n    Current DC Power Setting Index: 0x0000000${dc}\n` }
+      if (o.lid === false || !v) return { status: 0, stdout: 'Power Scheme GUID: 381b  (Balanced)\n  Subgroup GUID: 4f97  (Power buttons and lid)\n' }
+      if (args[3] === 'LIDACTION') return { status: 0, stdout: `    Power Setting GUID: 5ca8  (Lid close action)\n      Possible Setting Index: 000\n      Possible Setting Index: 001\n    Current AC Power Setting Index: ${hex(v.ac)}\n    Current DC Power Setting Index: ${hex(v.dc)}\n` }
+      return { status: 0, stdout: `    Power Setting GUID: 29f6  (Sleep after)\n      Minimum Possible Setting: 0x00000000\n      Maximum Possible Setting: 0xffffffff\n      Possible Settings increment: 0x00000001\n      Possible Settings units: Seconds\n    Current AC Power Setting Index: ${hex(v.ac)}\n    Current DC Power Setting Index: ${hex(v.dc)}\n` }
     }
-    if (args[0] === '/setacvalueindex') { if (o.failSet) return { status: 1, stdout: '' }; ac = Number(args[4]); return { status: 0, stdout: '' } }
-    if (args[0] === '/setdcvalueindex') { if (o.failSet) return { status: 1, stdout: '' }; dc = Number(args[4]); return { status: 0, stdout: '' } }
+    if (args[0] === '/setacvalueindex') { if (o.failSet) return { status: 1, stdout: '' }; v.ac = Number(args[4]); return { status: 0, stdout: '' } }
+    if (args[0] === '/setdcvalueindex') { if (o.failSet) return { status: 1, stdout: '' }; v.dc = Number(args[4]); return { status: 0, stdout: '' } }
     return { status: 0, stdout: '' }
   }
-  return { run, calls, ac: () => ac, dc: () => dc }
+  return { run, calls, ac: () => vals.LIDACTION.ac, dc: () => vals.LIDACTION.dc, val: (k: string) => vals[k] }
 }
 const dir = () => mkdtempSync(join(tmpdir(), 'lid-'))
 const win = (run: Run) => ({ platform: 'win32' as const, run })
@@ -35,7 +40,7 @@ test('keep-awake on: closing the lid does nothing, plugged in or on battery, and
     assert.equal(p.ac(), 0)
     assert.equal(p.dc(), 0, 'on battery too, as lfg (pmset -a)')
     const kept = JSON.parse(readFileSync(join(d, LID_FILE), 'utf8'))
-    assert.deepEqual([kept.ac, kept.dc], [1, 2])
+    assert.deepEqual(kept.lid, { ac: 1, dc: 2 })
     assert.ok(p.calls.some(c => c[0] === '/setactive'), 'the change applies now, not at the next plan switch')
     assert.equal(lidFor(false, d, win(p.run)), 'restored')
     assert.equal(p.ac(), 1)
@@ -61,7 +66,7 @@ test('the lid already doing nothing stays so, and off leaves it as the person ha
   const d = dir(), p = fakePowercfg(0)
   try {
     assert.equal(lidFor(true, d, win(p.run)), 'set')
-    assert.equal(p.calls.filter(c => c[0] === '/setacvalueindex').length, 0)
+    assert.equal(p.calls.filter(c => c[0] === '/setacvalueindex' && c[3] === 'LIDACTION').length, 0)
     assert.equal(lidFor(false, d, win(p.run)), 'restored')
     assert.equal(p.ac(), 0)
   } finally { rmSync(d, { recursive: true, force: true }) }
@@ -79,6 +84,35 @@ test('no lid, a Mac, or powercfg refusing: nothing is changed or kept', () => {
     const refuses = fakePowercfg(1, { failSet: true })
     assert.equal(lidFor(true, d, win(refuses.run)), 'none')
     assert.equal(existsSync(join(d, LID_FILE)), false, 'not kept, so a later try reads the lid afresh')
+  } finally { rmSync(d, { recursive: true, force: true }) }
+})
+
+test('the idle timers too: screen off, sleep and the lock screen go to never, on the charger and on battery, and come back as they were', () => {
+  const d = dir(), p = fakePowercfg(1, { timers: 300, locked: 30 })
+  try {
+    assert.equal(lidFor(true, d, win(p.run)), 'set')
+    for (const k of ['VIDEOIDLE', 'STANDBYIDLE', 'VIDEOCONLOCK']) assert.deepEqual(p.val(k), { ac: 0, dc: 0 }, k + ' never')
+    const kept = JSON.parse(readFileSync(join(d, LID_FILE), 'utf8'))
+    assert.deepEqual([kept.screen, kept.sleep, kept.locked], [{ ac: 300, dc: 300 }, { ac: 300, dc: 300 }, { ac: 30, dc: 30 }], 'the range values are not read as the current ones')
+    assert.equal(lidFor(false, d, win(p.run)), 'restored')
+    assert.deepEqual([p.val('VIDEOIDLE'), p.val('STANDBYIDLE'), p.val('VIDEOCONLOCK')], [{ ac: 300, dc: 300 }, { ac: 300, dc: 300 }, { ac: 30, dc: 30 }])
+    assert.equal(p.ac(), 1)
+  } finally { rmSync(d, { recursive: true, force: true }) }
+})
+
+test('a keep-awake 0.1.16 to 0.1.19 started (the lid only kept): the next minute adds the timers, and off puts back both', () => {
+  const d = dir(), p = fakePowercfg(0, { dc: 0 })
+  try {
+    writeFileSync(join(d, LID_FILE), JSON.stringify({ ac: 1, dc: 1, at: '2026-12-30T11:18:14Z' }))
+    assert.equal(lidFor(true, d, win(p.run)), 'set', 'the run that is on gets the timers too')
+    assert.deepEqual(p.val('STANDBYIDLE'), { ac: 0, dc: 0 })
+    assert.deepEqual(JSON.parse(readFileSync(join(d, LID_FILE), 'utf8')).lid, { ac: 1, dc: 1 }, 'what the lid did before is still kept, not today\'s nothing')
+    const n = p.calls.length
+    assert.equal(lidFor(true, d, win(p.run)), 'kept')
+    assert.equal(p.calls.length, n)
+    assert.equal(lidFor(false, d, win(p.run)), 'restored')
+    assert.deepEqual([p.ac(), p.dc()], [1, 1])
+    assert.deepEqual(p.val('STANDBYIDLE'), { ac: 300, dc: 300 })
   } finally { rmSync(d, { recursive: true, force: true }) }
 })
 

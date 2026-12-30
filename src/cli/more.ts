@@ -33,7 +33,7 @@ export function awake(ctx: Ctx, o: Out, args: string[]): number {
     if (w === 'on') o.ok(ctx.win && until ? `it stays awake until ${clockWords(until)}` : 'it stays awake while plugged in', ctx.win
       ? (lid === 'none' ? 'within a minute; then it sleeps as usual' : 'with the lid shut too, plugged in or on battery; then it sleeps as usual')
       : 'within a minute; the lid shut still sleeps')
-    else o.ok('it sleeps as usual again', lid === 'restored' ? 'the lid does what it did before' : undefined)
+    else o.ok('it sleeps as usual again', lid === 'restored' ? 'the lid and the screen and sleep timers are as they were before' : undefined)
     return 0
   }
   o.say(switchOn(ctx, 'keep-awake.json') ? 'on' : 'off')
