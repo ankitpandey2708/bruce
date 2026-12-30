@@ -1,6 +1,7 @@
 name: test
 
-# Tests on Windows and macOS, and the Mac's history helper built when its source changes. On main, once Windows passes, a version not released yet is published (scripts/release.ts --ci):
+# Tests on Windows and macOS, and the Mac's history helper built when its source changes (asked on Linux, so only then
+# does a release wait for a Mac). On main, once Windows passes, a version not released yet is published (scripts/release.ts --ci):
 # releasing = raise the version in package.json and push.
 on:
   push:
@@ -98,17 +99,16 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
-  helper:
-    # The Mac's history helper, ready-made (src/native/wa-history-copy.c, src/lib/history-helper.ts prebuild): built
-    # on GitHub's Intel Mac for each version of its source, both chips in one file, signed ad hoc with the hardened
-    # runtime, into a pre-release tagged helper-<the source's sha256, 12 characters> ("latest" stays Bruce's own). Each
-    # Bruce release takes it from there into prebuilt/ (scripts/pack.ts), so no Mac compiles it. On a push to main
-    # whose source is already built, it stops at the first step; the release waits for it.
+  helper-check:
+    # Is the Mac's history helper for this source out already? Asked on a small Linux machine (as Batcave asks whether
+    # its version is out), so a push that changes no helper source never waits for a Mac: GitHub's Mac machines can sit
+    # queued for an hour. Only a new source takes a Mac (the helper job below), and only then does a release wait for it.
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-    runs-on: macos-15-intel
-    timeout-minutes: 15
-    permissions:
-      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      need: ${{ steps.tag.outputs.need }}
+      sum: ${{ steps.tag.outputs.sum }}
     steps:
       - uses: actions/checkout@v5
       - name: already built for this source?
@@ -116,20 +116,33 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sum=$(shasum -a 256 src/native/wa-history-copy.c | cut -c1-12); echo "sum=$sum" >> "$GITHUB_OUTPUT"
-          if gh release view "helper-$sum" >/dev/null 2>&1; then echo "there already: helper-$sum"; echo "built=1" >> "$GITHUB_OUTPUT"; fi
-      - if: steps.tag.outputs.built != '1'
-        uses: actions/setup-node@v5
+          sum=$(sha256sum src/native/wa-history-copy.c | cut -c1-12); echo "sum=$sum" >> "$GITHUB_OUTPUT"
+          if gh release view "helper-$sum" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "there already: helper-$sum (no Mac needed)"; echo "need=false" >> "$GITHUB_OUTPUT"
+          else echo "not built yet: helper-$sum (a Mac builds it)"; echo "need=true" >> "$GITHUB_OUTPUT"; fi
+
+  helper:
+    # The Mac's history helper, ready-made (src/native/wa-history-copy.c, src/lib/history-helper.ts prebuild): built
+    # on GitHub's Intel Mac for each version of its source, both chips in one file, signed ad hoc with the hardened
+    # runtime, into a pre-release tagged helper-<the source's sha256, 12 characters> ("latest" stays Bruce's own). Each
+    # Bruce release takes it from there into prebuilt/ (scripts/pack.ts), so no Mac compiles it. Runs only when
+    # helper-check found no helper for this source; a release then waits for it (it can't ship without the new helper).
+    needs: helper-check
+    if: needs.helper-check.outputs.need == 'true'
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
-      - if: steps.tag.outputs.built != '1'
-        run: npm ci
+      - run: npm ci
       - name: build and publish the helper for this source
-        if: steps.tag.outputs.built != '1'
         env:
           GH_TOKEN: ${{ github.token }}
-          SUM: ${{ steps.tag.outputs.sum }}
+          SUM: ${{ needs.helper-check.outputs.sum }}
         run: |
           node bin/cli.ts history-helper prebuild out
           (cd out && shasum -a 256 -c wa-history-copy.sha256 && lipo -archs wa-history-copy && codesign --verify wa-history-copy)
@@ -140,8 +153,12 @@ jobs:
   release:
     # Windows only (the user's call, 29 Dec): GitHub's Mac machines can sit queued for an hour. The Mac tests still run
     # and show their result; a Mac failure is fixed in the next version. Put macos back here once Mac users install from here.
-    needs: [windows, helper, install]   # the helper for this source is out before a release takes it; setup end to end passed
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [windows, install, helper-check, helper]   # setup end to end passed; the helper for this source is out before a release takes it
+    # helper is skipped when its source is out already (the usual case): that holds nothing back, a failed one does
+    if: >-
+      always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      && needs.windows.result == 'success' && needs.install.result == 'success' && needs.helper-check.result == 'success'
+      && (needs.helper.result == 'success' || needs.helper.result == 'skipped')
     runs-on: windows-latest   # where the build is proven (scripts/pack.ts)
     timeout-minutes: 10
     permissions:
