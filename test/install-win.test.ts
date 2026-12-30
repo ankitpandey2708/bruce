@@ -26,9 +26,10 @@ const JOBS = ['bridge', 'session', 'people', 'update', 'browser', 'history']
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 
 /** A child run without blocking: the stand-in site lives in this same process and must keep answering. */
-function runAsync(cmd: string, args: string[], env: NodeJS.ProcessEnv, timeoutMs: number): Promise<{ status: number | null; out: string }> {
+// run from inside the sandbox (cwd): whatever a program writes beside itself (PowerShell's module cache) stays there
+function runAsync(cmd: string, args: string[], env: NodeJS.ProcessEnv, timeoutMs: number, cwd: string): Promise<{ status: number | null; out: string }> {
   return new Promise(resolve => {
-    const c = spawn(cmd, args, { env, windowsHide: true })
+    const c = spawn(cmd, args, { env, windowsHide: true, cwd })
     let out = ''
     c.stdout.on('data', d => { out += d }); c.stderr.on('data', d => { out += d })
     const t = setTimeout(() => { out += `\n[the test stopped it after ${timeoutMs / 1000} s]`; spawnSync('taskkill', ['/PID', String(c.pid), '/T', '/F'], { stdio: 'ignore' }) }, timeoutMs)
@@ -87,7 +88,7 @@ test('setup from the one-line installer to Bruce running, then status, repair, a
       BRUCE_STANDIN: '1', BRUCE_PLAIN: '1', BRUCE_ACCEPT_PROMPTS_OFF: '1', BRUCE_RELEASES: `web:${site}`, BRUCE_PROBLEM_URL: `file:${join(dir, 'reports.jsonl')}`,
       CLAUDE_CONFIG_DIR: claudeDir, PSModulePath: '',
     })
-    const cli = (...args: string[]) => runAsync(process.execPath, [join(app, 'current', 'bin', 'cli.ts'), ...args], env, 300_000)
+    const cli = (...args: string[]) => runAsync(process.execPath, [join(app, 'current', 'bin', 'cli.ts'), ...args], env, 300_000, dir)
     // with the token in its state folder, as the command line asks (src/cli/core.ts bridgeGet): without it the bridge refuses
     const ping = async () => {
       let token = ''; try { token = readFileSync(join(state, 'token'), 'utf8').trim() } catch {}
@@ -101,7 +102,7 @@ test('setup from the one-line installer to Bruce running, then status, repair, a
 
     // 1. the one-line installer, and setup to the end
     const ps = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
-    const r = await runAsync(ps, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', `irm ${site}/latest/download/install.ps1 | iex`], env, 600_000)
+    const r = await runAsync(ps, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', `irm ${site}/latest/download/install.ps1 | iex`], env, 600_000, dir)
     said.push(r.out)
     assert.equal(r.status, 0, r.out)
     assert.match(r.out, /ok: Claude Code \s+\(uses the login/, 'the stand-in is the Claude Code found (it gives no version)')
