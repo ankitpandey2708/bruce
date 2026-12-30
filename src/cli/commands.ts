@@ -262,6 +262,8 @@ export async function uninstall(ctx: Ctx, args: string[]): Promise<number> {
   for (const j of ['update', 'session', 'bridge', 'history', 'people', 'browser']) await ensureUnloaded(label(ctx, j))
   spawnSync(tmuxBin(ctx), ['kill-session', '-t', `=${ctx.tmuxName}`], { stdio: 'ignore', windowsHide: true, timeout: 15_000 })
   o.ok('background services removed')
+  // Windows: the lid does what it did before keep-awake (src/platform/lid.ts); nothing if keep-awake never changed it
+  if (ctx.win && !ctx.standin && !ctx.sandbox && (await import('../platform/lid.ts')).lidFor(false, ctx.state) === 'restored') o.ok('the lid does what it did before')
   // Windows: WhatsApp's old-chats setting (its debugging port) goes too; Windows asks for the yes
   if (ctx.win) (await import('./history-win.ts')).historyOff(ctx, o)
   // 3. the two Claude Code hooks, the rules for Bruce's code and the skill: only ours, the rest stays as it was

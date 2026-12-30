@@ -96,7 +96,7 @@ These wait for the person (a code to scan, a switch to flip), longer than one co
 - Keep this Mac awake for it while it is plugged in (no password): `{{CLI}} awake on`; let it sleep again: `{{CLI}} awake off`. In WhatsApp they can say "keep my Mac awake" or "let my Mac sleep". With the lid shut it still sleeps: for that, {{SETUP}}'s section "Keep this Mac awake" offers lfg.
 <!-- /os -->
 <!-- os: windows -->
-- Keep this Mac awake for it while it is plugged in (no password): `{{CLI}} awake on`; let it sleep again: `{{CLI}} awake off`. In WhatsApp they can say "keep my Mac awake" or "let my Mac sleep". Shutting a laptop's lid can still put it to sleep (Windows's own power settings decide that).
+- Keep this Mac awake for it while it is plugged in (no password): `{{CLI}} awake on`; let it sleep again: `{{CLI}} awake off`. In WhatsApp they can say "keep my Mac awake" or "let my Mac sleep".<!-- os: mac --> With the lid shut it still sleeps (lfg is for that).<!-- /os --><!-- os: windows --> While it is on, closing the lid does nothing while plugged in; `awake off` puts back what the lid did before.<!-- /os -->
 <!-- /os -->
 - Voice notes not working ("set up {{TITLE}}'s voice notes"): do the section "Voice notes" of {{SETUP}}.
 - "Let {{TITLE}} open my folders" (Desktop, Documents, Downloads): say "Your Mac will ask up to 3 times whether 'tmux' may open them. That's {{TITLE}}: click Allow each time.", then `{{CLI}} files` (it waits for each answer and notes it).

@@ -8,6 +8,7 @@ import type { Ctx, Out } from './ctx.ts'
 import { loadConf } from './ctx.ts'
 import { cur, kit } from './core.ts'
 import { findProgram } from '../platform/bins.ts'
+import { lidFor } from '../platform/lid.ts'
 
 const writeSwitch = (ctx: Ctx, file: string, on: boolean) => {
   const p = join(ctx.state, file)
@@ -22,8 +23,13 @@ export function awake(ctx: Ctx, o: Out, args: string[]): number {
   const [w] = args
   if (w === 'on' || w === 'off') {
     writeSwitch(ctx, 'keep-awake.json', w === 'on')
-    if (w === 'on') o.ok('it stays awake while plugged in', `within a minute; ${ctx.win ? 'shutting the lid can still put a laptop to sleep' : 'the lid shut still sleeps'}`)
-    else o.ok('it sleeps as usual again')
+    // Windows: the lid now, not at the bridge's next minute (and also when the bridge is not running)
+    // (never in a test copy: ctx.standin or ctx.sandbox, so a test never changes this PC's real lid)
+    const lid = ctx.standin || ctx.sandbox ? 'none' : lidFor(w === 'on', ctx.state, { platform: ctx.win ? 'win32' : 'darwin' })
+    if (w === 'on') o.ok('it stays awake while plugged in', ctx.win
+      ? (lid === 'none' ? 'within a minute' : 'also with the lid shut; on battery it sleeps as usual')
+      : 'within a minute; the lid shut still sleeps')
+    else o.ok('it sleeps as usual again', lid === 'restored' ? 'the lid does what it did before' : undefined)
     return 0
   }
   o.say(switchOn(ctx, 'keep-awake.json') ? 'on' : 'off')

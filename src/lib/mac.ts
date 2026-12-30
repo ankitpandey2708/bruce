@@ -12,6 +12,7 @@ import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { keepAwakeCommand } from '../platform/keepAwake.ts'
+import { lidFor } from '../platform/lid.ts'
 import { notify } from '../platform/notify.ts'
 import { bootTime as platformBootTime, winPresence } from '../platform/presence.ts'
 
@@ -92,11 +93,13 @@ export function writeSwitch(stateDir: string, file: string, v: { on: boolean; at
  */
 export class KeepAwake {
   private child: ChildProcess | null = null
-  private o: { stateDir: string; spawnFn?: typeof spawn; pid?: number }
-  constructor(o: { stateDir: string; spawnFn?: typeof spawn; pid?: number }) { this.o = o }
+  private o: { stateDir: string; spawnFn?: typeof spawn; pid?: number; lid?: (on: boolean, stateDir: string) => unknown }
+  constructor(o: { stateDir: string; spawnFn?: typeof spawn; pid?: number; lid?: (on: boolean, stateDir: string) => unknown }) { this.o = o }
   get holding(): boolean { return !!this.child && this.child.exitCode == null }
   sync(): boolean {
     const on = readSwitch(this.o.stateDir, KEEP_AWAKE_FILE).on
+    const lid = this.o.lid ?? lidFor
+    lid(on, this.o.stateDir)   // Windows: the lid shut does nothing while plugged in, and comes back after (src/platform/lid.ts)
     if (on && !this.holding) {
       try {
         const [cmd, args] = keepAwakeCommand(this.o.pid ?? process.pid) // caffeinate on macOS, a sleep request on Windows
@@ -117,8 +120,8 @@ export class KeepAwake {
 /** Her words for the keep-awake switch (exact phrases, no model), or null. */
 export function awakeWords(text: string): 'on' | 'off' | null {
   const t = text.trim().toLowerCase().replace(/[.!]+$/, '').replace(/\s+/g, ' ')
-  if (/^(please )?(keep|stay) (my |the |this )?(mac|laptop|macbook|computer)? ?awake( please)?$|^keep awake on$|^turn on keep awake$/.test(t)) return 'on'
-  if (/^(please )?(let|allow) (my |the |this )?(mac|laptop|macbook|computer) (to )?sleep( again)?( please)?$|^stop keeping (my |the |this )?(mac|laptop|macbook|computer) awake$|^keep awake off$|^turn off keep awake$/.test(t)) return 'off'
+  if (/^(please )?(keep|stay) (my |the |this )?(mac|laptop|macbook|computer|pc)? ?awake( please)?$|^keep awake on$|^turn on keep awake$/.test(t)) return 'on'
+  if (/^(please )?(let|allow) (my |the |this )?(mac|laptop|macbook|computer|pc) (to )?sleep( again)?( please)?$|^stop keeping (my |the |this )?(mac|laptop|macbook|computer|pc) awake$|^keep awake off$|^turn off keep awake$/.test(t)) return 'off'
   return null
 }
 
@@ -132,7 +135,9 @@ export const linkLostNote = (title: string) => `${title} lost its WhatsApp link 
 /** WhatsApp was never linked on this Mac (the setup's code was skipped, or nobody scanned it in time): the owner's words, 23 Dec 2026. */
 export const neverLinkedNote = (title: string) => `${title} isn't linked to WhatsApp yet, so it can't answer you there. Open the Claude app on this Mac and say: link ${title}'s WhatsApp.`
 
-export const AWAKE_ON = 'Done. Your Mac stays awake while it is plugged in, so I can answer any time. The screen can still turn off. With the lid shut it still sleeps. Say let my Mac sleep to stop this.'
+export const AWAKE_ON = process.platform === 'win32'
+  ? 'Done. Your PC stays awake while it is plugged in, also with the lid shut, so I can answer any time. The screen can still turn off. On battery it sleeps as usual. Say let my PC sleep to stop this, and the lid does what it did before.'
+  : 'Done. Your Mac stays awake while it is plugged in, so I can answer any time. The screen can still turn off. With the lid shut it still sleeps. Say let my Mac sleep to stop this.'
 export const AWAKE_OFF = 'OK. Your Mac sleeps as usual again, and I answer only while it is awake.'
 
 /** The Mac's start time (seconds), so "once per Mac start" can be told apart from a bridge restart. */
