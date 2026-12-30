@@ -145,7 +145,9 @@ test('setup from the one-line installer to Bruce running, then status, repair, a
     assert.equal(await ping(), false, 'nothing answers on its port')
     const left = (processList() ?? []).filter(p => (p.command ?? '').toLowerCase().includes(app.toLowerCase()))
     assert.deepEqual(left.map(p => p.command), [], 'no process of it is left')
-    assert.ok(!readFileSync(join(claudeDir, 'settings.json'), 'utf8').includes(app.replace(/\\/g, '\\\\')), 'its hooks are out of Claude Code\'s settings')
+    // its hooks out of Claude Code's settings (a settings file that held nothing else goes altogether)
+    const after = existsSync(join(claudeDir, 'settings.json')) ? readFileSync(join(claudeDir, 'settings.json'), 'utf8') : ''
+    assert.ok(!after.includes(app.replace(/\\/g, '\\\\')), 'its hooks are out of Claude Code\'s settings')
     assert.equal(existsSync(join(claudeDir, 'skills', 'bruce')), false, 'the skill is gone')
   } catch (e) {
     try { said.push(readFileSync(join(app, 'logs', 'bruce.log'), 'utf8')) } catch {}
