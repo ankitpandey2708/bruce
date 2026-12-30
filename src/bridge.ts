@@ -80,6 +80,7 @@ import { ASK_ANSWER_MS, ASK_NO, BROWSER_OFF, type BrowserControl, COPYING, GETTI
 import { signInUrl } from './lib/agent-chrome.ts'
 import { APPROVED_MS, EMAIL_MARK, EMAIL_NO, EMAIL_TAG, EmailError, REPORT_MS, SHOWN_MS, type ActionCheck, type Check, type EmailCheck, actionMismatch, approvedInput, buildAction, buildCheck, clean, doneText, isAction, isGmailSend, logEmail, mismatch, notDoneText, notSentText, readChecks, renderAction, renderEmail, sendArgs, sentText, summaryOfAction, summaryOfEmail, unknownText, writeChecks } from './lib/email.ts'
 import { type ConnectControl, OTHER_MAIL, OUTLOOK_NOTE, type Service, SERVICES, bumpConnectStamp, connectedText, connectorName, linkText, loginKind, notConnectedText, notKeptText, pageText, realConnect, serviceNamed, tokenText } from './lib/connect.ts'
+import { forPc, VAULT_INSTALL } from './lib/vault.ts'
 import { ALREADY as VAULT_ALREADY, BUSY as VAULT_BUSY, INSTALL_CALLED_OFF as VAULT_INSTALL_CALLED_OFF, LOCK_FAILED as VAULT_LOCK_FAILED, NONE as VAULT_NONE, LOCKED_TEXT as VAULT_LOCKED, NOT_ADMIN as VAULT_NOT_ADMIN, NOT_FINISHED as VAULT_NOT_FINISHED, NOT_INSTALLED as VAULT_NOT_INSTALLED, OFFER_CODE_LINE, OPEN_NOW as VAULT_OPEN_NOW, OPENING as VAULT_OPENING, REMOVED as VAULT_REMOVED, REMOVE_WHEN_BACK as VAULT_REMOVE_WHEN_BACK, REMOVING as VAULT_REMOVING, VAULT_OFF, VAULT_TAG, WHEN_BACK as VAULT_WHEN_BACK, type VaultControl, type VaultOffer, VaultRefused, declinedText, installedText, isMailSite, isMoneySite, logUse, moneyRefusal, notFitText, offerLine, offeredLately, readVaultOffer, realVault, replyText as vaultReplyText, siteOf, useVault, vaultWords, writeVaultOffer } from './lib/vault.ts'
 import { NO_APPS_ON_SIGNIN, appOffText, appOnText, appUnknownText, appsListText, appsWords, choose as chooseApp, findApp, firstAppsText, newAppsText, personal as personalApp, readLast as readAppsLast, readTold, shownRows as appRows, writeTold } from './lib/apps.ts'
 import { AWAKE_OFF, AWAKE_ON, AWAY_FOR_LOGINS, KEEP_AWAKE_FILE, KeepAwake, WHATSAPP_APP, atMac, awakeWords, linkLostNote, loggedOutNote, neverLinkedNote, notifyMac, openWhatsAppOnce, readSwitch, writeSwitch } from './lib/mac.ts'
@@ -233,7 +234,7 @@ export const TALK_TIMINGS: TalkTimings = {
 const lookFailed = (e: unknown): void => log('agents_failed', { error: String((e as Error)?.message).slice(0, 200) })
 /** The marks only Bruce may use (its send check, its "Sent", its email line), out of someone else's words. */
 const stripMarks = (text: string): string => text.replace(/(?:📤|🛡\uFE0F?|📧)[ \t]*/gu, '')
-/** A tag of the bridge's own questions and checks (an email, a rule, Vault, an add-on): not a plain line, a reminder or a send check. */
+/** A tag of the bridge's own questions and checks (an email, a rule, Batcave, an add-on): not a plain line, a reminder or a send check. */
 const isAskTag = (tag: string): boolean => tag !== 'msg' && tag !== 'reminder' && !tag.startsWith('preview:')
 
 export class SendTimeout extends Error {
@@ -394,11 +395,11 @@ export type BridgeDeps = {
    */
   browser?: BrowserControl | null
   /**
-   * Saved passwords through Vault (src/lib/vault.ts): the session's `vault` tool, "install vault", his yes to the
+   * Saved passwords through Batcave (src/lib/vault.ts): the session's `vault` tool, "install batcave", his yes to the
    * one-time ask. Left out = none of these (tests that are not about it).
    */
   vault?: VaultControl | null
-  /** how often the bridge looks whether Vault got installed after it opened the installer (ms; default 15 s) */
+  /** how often the bridge looks whether Batcave got installed after it opened the installer (ms; default 15 s) */
   vaultWatchMs?: number
   /**
    * Tell the Bruce team (src/lib/gap-reports.ts): where a line goes (product.json "gapReports") and how. Left out =
@@ -2300,14 +2301,14 @@ export class Bridge {
     return `He got ${link ? 'a link' : 'the connectors page'} to connect ${SERVICES[s].name} on his phone. ${TOLD} When it is in, the bridge tells him and you start again with its tools.${s === 'outlook' ? ` ${OUTLOOK_NOTE}` : ''}`
   }
 
-  // ------------------------------------------------------------------------------------------------ saved passwords (Vault)
+  // ------------------------------------------------------------------------------------------------ saved passwords (Batcave)
 
 
   /**
-   * The session's `vault` call while Vault is not in (cmd offer, or any command): offered when it helps, at most once in
+   * The session's `vault` call while Batcave is not in (cmd offer, or any command): offered when it helps, at most once in
    * 30 days, only on a Mac that can run it and for an administrator, never for a bank or mail site, never while another
    * question waits for him. At a sign-in wall the bridge says the line itself (his plain yes installs it); at a code the
-   * session adds the line to its own message (his reply there is the code; "install vault" is the yes).
+   * session adds the line to its own message (his reply there is the code; "install batcave" is the yes).
    */
   private async vaultOffer(body: any): Promise<string> {
     const v = this.d.vault!
@@ -2317,26 +2318,26 @@ export class Bridge {
     const browser = !!this.d.browser && this.on('browser')
     const meanwhile = reason === 'code' ? 'Ask him for the code as usual.' : browser && host ? `Offer "sign me in to ${host}" (a window on his Mac) instead.` : 'Tell him he needs to sign in there himself.'
     if (host && isMoneySite(host) && this.rule('moneySites')) return `${moneyRefusal(host)} Tell him that in one line.`
-    if (host && isMailSite(host)) return `${host} is a mail or Google sign-in page: never through Vault or a browser. Use his Claude connectors (connect_service).`
+    if (host && isMailSite(host)) return `${host} is a mail or Google sign-in page: never through Batcave or a browser. Use his Claude connectors (connect_service).`
     const fit = v.fits()
-    if (!fit.ok) return `Vault can't run on this Mac (${fit.why}): no offer. ${meanwhile}`
-    if (!v.admin()) return `Vault needs an administrator's Mac password and his account isn't one: no offer. ${meanwhile}`
+    if (!fit.ok) return `Batcave can't run on this Mac (${fit.why}): no offer. ${meanwhile}`
+    if (!v.admin()) return `Batcave needs an administrator's Mac password and his account isn't one: no offer. ${meanwhile}`
     const o = readVaultOffer(this.d.stateDir)
     // asked again for the same moment (the rules have the session ask at every wall, a helper's too): an offer he hasn't
     // answered yet stays the last thing he sees, and after his no just now he already has the sign-in line (fresh review)
     if (o.at && !o.answer && o.reason === 'login' && this.now() - Date.parse(o.at) < ASK_ANSWER_MS && this.store.getMeta('last_self_tag') === VAULT_TAG)
-      return 'He was just offered Vault and hasn\'t answered yet: say nothing about this sign-in now (anything you send would come after the offer, and his yes would no longer count). His answer comes to the bridge, which tells you what to do.'
+      return 'He was just offered Batcave and hasn\'t answered yet: say nothing about this sign-in now (anything you send would come after the offer, and his yes would no longer count). His answer comes to the bridge, which tells you what to do.'
     if (o.answer === 'no' && o.answeredAt && this.now() - Date.parse(o.answeredAt) < 10 * 60_000 && (!host || o.site === host))
-      return `He said no to Vault just now and was told how to say "sign me in to ${o.site ?? host ?? 'the site'}": say nothing more about this sign-in; the job waits for his words.`
-    if (offeredLately(o, this.now())) return `Vault was offered on ${o.at!.slice(0, 10)} (${o.answer === 'no' ? 'he said no' : o.answer === 'yes' ? 'he said yes; it is not in yet' : 'no answer'}): not again for 30 days, and don't bring it up yourself. ${meanwhile}`
+      return `He said no to Batcave just now and was told how to say "sign me in to ${o.site ?? host ?? 'the site'}": say nothing more about this sign-in; the job waits for his words.`
+    if (offeredLately(o, this.now())) return `Batcave was offered on ${o.at!.slice(0, 10)} (${o.answer === 'no' ? 'he said no' : o.answer === 'yes' ? 'he said yes; it is not in yet' : 'no answer'}): not again for 30 days, and don't bring it up yourself. ${meanwhile}`
     const browserAsk = readAsk(this.d.stateDir)
     let busy = !!(browserAsk.askedAt && !browserAsk.answer) || !!this.offerWaiting() || this.vaultInstalling
     try { this.checkRoom() } catch { busy = true } // a WhatsApp check, an email or act, or the session's own question waits
-    if (busy) return `Something else is waiting for his answer: no Vault offer now. ${meanwhile}`
+    if (busy) return `Something else is waiting for his answer: no Batcave offer now. ${meanwhile}`
     const job = body?.job == null ? undefined : clean(body.job).replace(/\s+/g, ' ').trim().slice(0, 160) || undefined
     const note: VaultOffer = { at: new Date(this.now()).toISOString(), reason, ...(host ? { site: host } : {}), ...(job ? { job } : {}) }
     if (reason === 'code') {
-      writeVaultOffer(this.d.stateDir, { ...note, answer: 'lapsed' }) // the yes for this one is his own "install vault"
+      writeVaultOffer(this.d.stateDir, { ...note, answer: 'lapsed' }) // the yes for this one is his own "install batcave"
       log('vault_offered', { reason })
       return `Ask him for the code as usual, and end that message with this line, word for word: "${OFFER_CODE_LINE}"`
     }
@@ -2345,11 +2346,11 @@ export class Bridge {
       writeVaultOffer(this.d.stateDir, o); throw e
     }
     log('vault_offered', { reason })
-    return `He was just offered Vault, by the bridge (the last thing he sees). Say nothing more now. His yes opens its installer on his Mac, and once it is in you are told to go back to ${job ? `"${job}"` : 'the job'}; a no gets the bridge's own line about ${browser && host ? `"sign me in to ${host}"` : 'installing it later'}.`
+    return `He was just offered Batcave, by the bridge (the last thing he sees). Say nothing more now. His yes opens its installer on his Mac, and once it is in you are told to go back to ${job ? `"${job}"` : 'the job'}; a no gets the bridge's own line about ${browser && host ? `"sign me in to ${host}"` : 'installing it later'}.`
   }
 
   /**
-   * "install vault", "lock vault", "remove vault" / "forget my passwords" (any time), and his first message after the
+   * "install batcave", "lock batcave", "remove batcave" / "forget my passwords" (any time), and his first message after the
    * offer at a sign-in wall when it is a plain yes or no, under the same rules as the logins ask: a "yes" meant for
    * anything else never opens the installer.
    */
@@ -2376,14 +2377,14 @@ export class Bridge {
     if (v.kind === 'deny' || saysNo(text)) {
       answer('no')
       await this.sendSelf(declinedText(o.site, !!this.d.browser && this.on('browser')), undefined, 'msg', true, 'notice')
-      this.store.enqueue('bridge_note', { summary: `He said no to Vault (asked again in 30 days at the earliest). He was told he can say "sign me in to ${o.site ?? 'the site'}" or install vault later. Do not repeat it, also not when a helper reports that wall later: the job waits for his "sign me in".` })
+      this.store.enqueue('bridge_note', { summary: `He said no to Batcave (asked again in 30 days at the earliest). He was told he can say "sign me in to ${o.site ?? 'the site'}" or install vault later. Do not repeat it, also not when a helper reports that wall later: the job waits for his "sign me in".` })
       return this.consume(ev, 'vault')
     }
     answer('lapsed')
     return false
   }
 
-  /** "lock vault": no sign-ins until he unlocks it in Terminal (an agent command: no password needed to lock). */
+  /** "lock batcave": no sign-ins until he unlocks it in Terminal (an agent command: no password needed to lock). */
   private lockVault(ev: InboundEvent): true {
     this.consume(ev, 'vault')
     const v = this.d.vault!
@@ -2391,12 +2392,12 @@ export class Bridge {
       if (!v.installed()) { await this.sendSelf(VAULT_NONE, undefined, 'msg', true, 'notice').catch(() => {}); return }
       const r = await v.send({ cmd: 'lock' } as any).catch(e => ({ error: (e as Error).message }))
       logUse(this.d.stateDir, { cmd: 'lock', by: 'him', result: (r as any).locked ? 'locked' : 'error' }, new Date(this.now()))
-      await this.sendSelf((r as any).locked ? VAULT_LOCKED : `I couldn't lock Vault (${String((r as any).error ?? 'no answer').slice(0, 80)}). In Terminal: vault lock`, undefined, 'msg', true, 'notice').catch(() => {})
+      await this.sendSelf((r as any).locked ? VAULT_LOCKED : forPc(`I couldn't lock Batcave (${String((r as any).error ?? 'no answer').slice(0, 80)}). In Terminal: batcave lock`), undefined, 'msg', true, 'notice').catch(() => {})
     })()
     return true
   }
 
-  /** "remove vault" / "forget my passwords": locked at once, then Vault's own uninstall in Terminal (his Mac password, then DELETE), at the Mac. */
+  /** "remove batcave" / "forget my passwords": locked at once, then Batcave's own uninstall in Terminal (his Mac password, then DELETE), at the Mac. */
   private removeVault(ev: InboundEvent): true {
     this.consume(ev, 'vault')
     const v = this.d.vault!
@@ -2413,7 +2414,7 @@ export class Bridge {
       if (!locked) { await say(VAULT_LOCK_FAILED); return }
       if (!v.atMac()) { await say(VAULT_REMOVE_WHEN_BACK); await this.waitAtMac(v); if (!v.atMac() || !v.installed()) return }
       const r = await v.openUninstaller()
-      if (!r.ok) { await say(`Vault is locked, but I couldn't open Terminal (${r.error ?? 'no reason given'}). In Terminal: vault uninstall`); return }
+      if (!r.ok) { await say(forPc(`Batcave is locked, but I couldn't open Terminal (${r.error ?? 'no reason given'}). In Terminal: batcave uninstall`)); return }
       this.vaultWaited = false
       await say(VAULT_REMOVING)
       const until = this.now() + 30 * 60_000
@@ -2427,8 +2428,8 @@ export class Bridge {
   }
 
   /**
-   * Vault's own installer in a Terminal window on his Mac (he types his Mac password there, and its welcome offers to
-   * bring in his Chrome passwords: Vault starts empty). Then he hears when it is in and how many logins it holds, and the
+   * Batcave's own installer in a Terminal window on his Mac (he types his Mac password there, and its welcome offers to
+   * bring in his Chrome passwords: Batcave starts empty). Then he hears when it is in and how many logins it holds, and the
    * job that hit the sign-in wall goes on. Not in after 30 minutes (window closed, cancelled, stopped): he is told.
    */
   private installVault(ev: InboundEvent | null, offer: VaultOffer | null = null): true {
@@ -2450,11 +2451,11 @@ export class Bridge {
           if (ev) await say(VAULT_WHEN_BACK)
           log('vault_install', { waiting: 'for him at the Mac' })
           await this.waitAtMac(v)
-          if (!this.vaultInstalling || !v.atMac() || v.installed()) return // called off ("remove vault"), a day passed, or in already
+          if (!this.vaultInstalling || !v.atMac() || v.installed()) return // called off ("remove batcave"), a day passed, or in already
         }
         const r = await v.openInstaller()
         log('vault_install', { ok: r.ok, opened: true })
-        if (!r.ok) { await say(`I couldn't open Terminal on your Mac (${r.error ?? 'no reason given'}). In Terminal, paste: curl -fsSL https://raw.githubusercontent.com/udayanwalvekar/vault/main/install.sh | bash`); return }
+        if (!r.ok) { await say(forPc(`I couldn't open Terminal on your Mac (${r.error ?? 'no reason given'}). In Terminal, paste: ${VAULT_INSTALL}`)); return }
         this.setInstalling('opened')
         await say(this.vaultWaited ? VAULT_OPEN_NOW : VAULT_OPENING)
         this.vaultWaited = false
@@ -2512,8 +2513,8 @@ export class Bridge {
     const job = offer?.job ?? (offer?.site ? `what you asked on ${offer.site}` : undefined)
     await say(installedText(logins, job))
     if (job || offer?.site) this.store.enqueue('bridge_note', { summary: logins > 0
-      ? `Vault is installed with ${logins} saved logins. Go back to the job that hit the sign-in${job ? `: "${job}"` : ''}${offer?.site ? ` on ${offer.site}` : ''}: vault open its sign-in page, login, finish the job and tell him the result. If it says no_login, tell him he can add that one in Terminal: vault add https://${offer?.site ?? 'site.example'} you@example.com (in Terminal). He has been told Vault is in: do not repeat that.`
-      : `Vault is installed but holds no logins yet; he was told how to add them (vault import / vault add). When he says try again, go back to${job ? ` "${job}"` : ' the job'}${offer?.site ? ` on ${offer.site}` : ''} through Vault.` })
+      ? `Batcave is installed with ${logins} saved logins. Go back to the job that hit the sign-in${job ? `: "${job}"` : ''}${offer?.site ? ` on ${offer.site}` : ''}: vault open its sign-in page, login, finish the job and tell him the result. If it says no_login, tell him he can add that one in Terminal: batcave add https://${offer?.site ?? 'site.example'} you@example.com (in Terminal). He has been told Batcave is in: do not repeat that.`
+      : `Batcave is installed but holds no logins yet; he was told how to add them (batcave import / batcave add). When he says try again, go back to${job ? ` "${job}"` : ' the job'}${offer?.site ? ` on ${offer.site}` : ''} through Batcave.` })
   }
 
   private vaultWaited = false
@@ -2533,23 +2534,23 @@ export class Bridge {
   }
   private vaultAtMacTimer: ReturnType<typeof setInterval> | null = null
 
-  /** The session's `vault` tool: one command to Vault's gateway, checked first, every use logged (never what was typed). */
+  /** The session's `vault` tool: one command to Batcave's gateway, checked first, every use logged (never what was typed). */
   private async vaultUse(body: any): Promise<string> {
     const v = this.d.vault
     if (!v) throw new BridgeError(503, 'saved passwords are not set up on this Mac')
     // not in yet: a sign-in attempt (or the session's explicit offer) is the moment to offer it, at most once in 30
     // days; a look at its status is not (the live run, 12 Dec 2026: a status check offered it with no site or job)
     if (!v.installed()) {
-      if (!['offer', 'open', 'goto', 'login'].includes(String(body?.cmd ?? ''))) return 'Vault is not installed on this Mac. At a sign-in his copied logins don\'t get past, or a one-time code a site asks for, call vault with cmd offer, url (the site), reason (login or code) and job (his ask in a few words).'
-      if (!siteOf(body?.url)) return 'Vault is not installed on this Mac. To offer it, call vault with cmd offer, url (the https page that wants the sign-in), reason (login or code) and job (his ask in a few words).'
+      if (!['offer', 'open', 'goto', 'login'].includes(String(body?.cmd ?? ''))) return 'Batcave is not installed on this Mac. At a sign-in his copied logins don\'t get past, or a one-time code a site asks for, call vault with cmd offer, url (the site), reason (login or code) and job (his ask in a few words).'
+      if (!siteOf(body?.url)) return 'Batcave is not installed on this Mac. To offer it, call vault with cmd offer, url (the https page that wants the sign-in), reason (login or code) and job (his ask in a few words).'
       return this.vaultOffer(body)
     }
-    if (body?.cmd === 'offer') return 'Vault is installed: open the sign-in page with vault (cmd open), then login.'
+    if (body?.cmd === 'offer') return 'Batcave is installed: open the sign-in page with vault (cmd open), then login.'
     try {
       const { reply, log: rec } = await useVault(v, body ?? {}, { allowMoney: !this.rule('moneySites') })
       logUse(this.d.stateDir, rec, new Date(this.now()))
       if (rec.cmd === 'login') log('vault_login', { site: rec.site ?? null, result: rec.result })
-      // Vault is in but can't sign in there (no saved login, locked, capped, refused): the sign-in window is the other
+      // Batcave is in but can't sign in there (no saved login, locked, capped, refused): the sign-in window is the other
       // way, and the rules offer it only when the bridge says so (fresh review, 12 Dec 2026)
       const host = rec.cmd === 'login' && ['no_login', 'not_signed_in', 'capped', 'locked'].includes(String(rec.result)) ? siteOf(rec.site)?.host : undefined
       if (host && this.d.browser && this.on('browser')) return `${vaultReplyText(reply, rec.cmd as any)}\nVault can't sign in there now: tell him why in one line, and offer "sign me in to ${host}" (a window on his Mac) as the other way.`
@@ -2717,7 +2718,7 @@ export class Bridge {
     } catch { return false }
   }
 
-  /** Parts that are on but can't work on this Mac (email on a token sign-in, Vault where it can't run), with their line. */
+  /** Parts that are on but can't work on this Mac (email on a token sign-in, Batcave where it can't run), with their line. */
   private blocked(s: KitSettings): Blocked {
     try {
       return blockedParts(s, { stateDir: this.d.stateDir, vault: this.d.vault, kind: this.d.loginKind?.(), tokenKeychain: process.env.CLAUDE_WA_TOKEN_KEYCHAIN })
@@ -2754,7 +2755,7 @@ export class Bridge {
     if (await this.onEmailAnswer(ev, text, prevAt, raw)) return true
     // Bruce's own browser: "copy my logins (again)", "forget my logins", his answer to the one-time ask
     if (this.d.browser && await this.onBrowserWords(ev, text, prevAt)) return true
-    // Saved passwords: "install vault", his answer to the one-time ask about Vault
+    // Saved passwords: "install batcave", his answer to the one-time ask about Batcave
     if (this.d.vault && await this.onVaultWords(ev, text, prevAt, raw)) return true
     // laptop asks: "I'm on my phone", "send me laptop updates for 2 days", "stop sending laptop updates", his answer to the ask
     if (await this.onLaptopWords(ev, text, prevAt)) return true
@@ -2854,7 +2855,7 @@ export class Bridge {
 
   /** Mark his message handled (never a turn of the session). */
   private consume(ev: InboundEvent, what: string): true {
-    // the bridge took this message for something else (an email's yes, Vault, the logins ask, a switch): it can never
+    // the bridge took this message for something else (an email's yes, Batcave, the logins ask, a switch): it can never
     // also count as a yes the session claims for a waiting message (review, 12 Dec 2026: one yes approved an email AND
     // let the session's next send_check go on it)
     this.setUnclaimed(null)
@@ -8809,7 +8810,7 @@ async function main(): Promise<void> {
     afterAllOn: applyAddons, // the same as after an add-on changed: the session's files made again, no restart needed
     // Bruce's own browser (src/lib/agent-chrome.ts): scripts/browser.ts in a child process, with this bridge's settings
     browser: scriptBrowser({ stateDir: STATE_DIR, kitDir: KIT_DIR, configFile: CONFIG_FILE_PATH }),
-    // saved passwords: Vault's socket (a stand-in run points CLAUDE_WA_VAULT_SOCK and CLAUDE_WA_VAULT_APP at a sandbox)
+    // saved passwords: Batcave's socket (a stand-in run points CLAUDE_WA_VAULT_SOCK and CLAUDE_WA_VAULT_APP at a sandbox)
     vault: realVault({ stateDir: STATE_DIR }),
     // his own Claude connectors, connected from his phone: Claude Code's own `mcp add --web` (his normal login)
     connect: realConnect({ claudeBin: CLAUDE_BIN }),

@@ -69,7 +69,7 @@ export const FEATURES = {
   email: 'email: reads his Gmail through Claude\'s own Gmail connector (once he connected Gmail in Claude), and sends an email only on his one yes to exactly the email he was shown (to, cc, bcc, subject, words, files)',
   // Bets (17 Dec 2026, ported from the owner's own assistant): "<Bruce>, bet ..." in his chat with someone he named
   bets: 'bets: a running tally of bets with the people he names; "Bruce, bet ..." written in his one-to-one chat with one of them reaches the assistant read only (nothing is ever sent, reacted or marked read there), and the assistant logs, settles and shows the bets (needs chat history)',
-  vault: 'saved passwords (Vault): when a site wants a sign-in, the assistant signs in with his saved logins and authenticator codes through Vault (his password vault on this Mac, installed only on his yes, with his Mac password once), in Vault\'s own browser, never seeing a password; never banking or payment sites; every use logged',
+  vault: 'saved passwords (Batcave): when a site wants a sign-in, the assistant signs in with his saved logins and authenticator codes through Batcave (his password vault on this Mac, installed only on his yes, with his Mac password once), in Batcave\'s own browser, never seeing a password; never banking or payment sites; every use logged',
   // ported from the owner's own assistant, 17 Dec 2026 (his "it should always have it"): src/lib/linkalert.ts, src/lib/phonealert.ts
   phoneAlert: 'a phone alert if WhatsApp drops: when its WhatsApp link is down (so it can\'t say so on WhatsApp), a push to the free ntfy app on his phone, to a name only he knows, with nothing about him in it; nothing goes until he asks for it in WhatsApp ("tell me on my phone if WhatsApp drops") and subscribes',
 } as const
@@ -100,7 +100,7 @@ export const CHAT_LABELS: [Feature, string][] = [
   ['memory', 'Learning from feedback'],
   ['email', 'Read and send email'],
   ['browser', 'Use your browser'],
-  ['vault', 'Saved passwords (Vault)'],
+  ['vault', 'Saved passwords (Batcave)'],
   ['agents', 'Your AI agents'],
   ['agentPings', 'Ping me when an agent is done'],
   ['a2aGateway', 'Agent-to-agent (A2A)'],
@@ -139,7 +139,7 @@ export const ALIASES: Record<Feature, string[]> = {
   memory: ['learning from feedback', 'learning from your feedback', 'learns from your feedback', 'learn from my feedback', 'learning', 'learning loop', 'memory', 'preferences', 'my preferences',
     'job guides', 'guides', 'remember what i like'],
   email: ['email', 'emails', 'gmail', 'mail', 'read and send email', 'reading and sending email', 'send email', 'sending email', 'email sending'],
-  vault: ['vault', 'saved passwords', 'saved passwords (vault)', 'my saved passwords', 'passwords', 'password vault', 'sign in with vault', 'vault sign-ins', 'vault sign ins'],
+  vault: ['vault', 'saved passwords', 'saved passwords (vault)', 'my saved passwords', 'passwords', 'password vault', 'sign in with vault', 'vault sign-ins', 'vault sign ins', 'batcave', 'saved passwords (batcave)', 'sign in with batcave', 'batcave sign-ins', 'batcave sign ins'],
   addons: ['build your own feature', 'build your own features', 'build my own feature', 'build your own', 'build any feature', 'build any feature you want', 'add-ons', 'addons', 'add ons', 'my own features', 'custom features'],
   phoneAlert: ['phone alert', 'phone alerts', 'phone alert if whatsapp drops', 'phone alerts if whatsapp drops', 'alerts on my phone', 'phone notification', 'phone notifications',
     'link alert', 'link alerts', 'whatsapp drop alert', 'whatsapp drop alerts', 'ntfy', 'ntfy alerts', 'phone push', 'phone pushes'],

@@ -195,7 +195,7 @@ The `browser` tools (Playwright) drive your own hidden Chrome on this Mac, signe
 <!-- /feature -->
 - Never type a password, code or card number into a page, or ask him for one.
 <!-- feature: vault -->
-- **A sign-in page you or a helper reached (never before trying: his copied logins often get in): you call `vault` cmd offer** (never a helper: it reports the wall to you) before a word to him about it, every time, also after a no: whether Vault is in, can run here or may be offered again is the bridge's call, not yours. Do what it answers; the window below only when it says so.
+- **A sign-in page you or a helper reached (never before trying: his copied logins often get in): you call `vault` cmd offer** (never a helper: it reports the wall to you) before a word to him about it, every time, also after a no: whether Batcave is in, can run here or may be offered again is the bridge's call, not yours. Do what it answers; the window below only when it says so.
 <!-- /feature -->
 <!-- feature: !vault -->
 - A site wants a sign-in: the window.
@@ -213,8 +213,8 @@ Claude's Gmail connector (`search_threads`, `get_thread`, `send_message`, ...) r
 <!-- /feature -->
 
 <!-- feature: vault -->
-## Saved passwords: Vault
-Vault (when installed) is his password vault on this Mac with its own browser: you never see a password. At a login wall, a one-time code, or anything about Vault: read `vault-rules.md` in this folder first and do what it says. Never type a password or ask him for one, never "Sign in with Google", never the `vault` command yourself.
+## Saved passwords: Batcave
+Batcave (when installed) is his password vault on this Mac, walled off with its own browser: you never see a password. At a login wall, a one-time code, or anything about Batcave: read `vault-rules.md` in this folder first and do what it says. Never type a password or ask him for one, never "Sign in with Google", never the `vault` command yourself.
 <!-- /feature -->
 
 ## His calendar, Drive and other apps from his Claude account

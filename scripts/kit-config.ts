@@ -348,9 +348,9 @@ export function sessionSettings(c: KitConfig, platform: NodeJS.Platform = proces
     // scans the account and rewrites this list before every start, so a connector added since is off too.
     ...(denyEntries(state).length ? { deniedMcpServers: denyEntries(state) } : {}),
     // the product's skill in his own Claude Code (claude-skill.ts) is for his other chats: this session is the product.
-    // Vault's own skill (its installer puts one in his Claude Code) is off here too: this session reaches Vault only
+    // Batcave's own skill (its installer puts one in his Claude Code) is off here too: this session reaches Batcave only
     // through its `vault` tool, which keeps banking sites out and logs every use (src/lib/vault.ts).
-    skillOverrides: Object.fromEntries([...skillNames(), 'vault'].map(n => [n, 'off'])),
+    skillOverrides: Object.fromEntries([...skillNames(), 'vault', 'batcave'].map(n => [n, 'off'])),
     // Email: every call to a mail tool passes the guard first, also with permission prompts off (measured 12 Dec 2026
     // on Claude Code 2.1.345). Only Gmail's send_message goes, and only as the email he said yes to (scripts/mail-guard.ts).
     hooks: mailHooks(c),
@@ -381,7 +381,7 @@ export function sessionSettings(c: KitConfig, platform: NodeJS.Platform = proces
         'Bash(*CLAUDE_CODE_OAUTH_TOKEN*)',
         'Bash(*whiskeysockets*)',
         'Bash(*useMultiFileAuthState*)',
-        // Vault: through the `vault` tool only (banking sites refused there, every use logged); never its command,
+        // Batcave: through the `vault` tool only (banking sites refused there, every use logged); never its command,
         // its folders or its socket, and never its owner commands (they ask for his Mac password)
         ...VAULT_DENY,
         // the email guard holds the bridge's key: the session never runs it itself
@@ -413,12 +413,14 @@ function withPowerShell(json: string, win: boolean): string {
   return JSON.stringify(o, null, 2) + '\n'
 }
 
-/** Vault's command, folders and socket, for the session's shell: it uses the `vault` tool instead. */
+/** Batcave's (and Vault's) command, folders and door, for the session's shell: it uses the `vault` tool instead. */
 export const VAULT_DENY = [
   'Bash(vault *)', 'Bash(vault)', 'Bash(*/bin/vault*)', 'Bash(*AgentVault*)', 'Bash(*vault-root*)', 'Bash(*gateway.sock*)',
   'Bash(*&& vault *)', 'Bash(*; vault *)', 'Bash(*;vault *)', 'Bash(*| vault *)', 'Bash(*|vault *)', 'Bash(*$(vault *)', 'Bash(*`vault *)',
   'Bash(*sudo *vault*)', 'Bash(*vault-install*)', 'Bash(*vault.ts*)', 'Bash(*cli vault*)', 'Bash(* vault install*)',
   'Bash(*env vault*)', 'Bash(*command vault*)', 'Bash(*exec vault*)', 'Bash(*/Library/Agent*)', 'Bash(*nc -U*)', 'Bash(*socat*)', 'Bash(*.sock*)',
+  // Batcave (Vault's successor, on a Mac and on Windows): its command, its folders and its door (a named pipe on Windows)
+  'Bash(batcave *)', 'Bash(batcave)', 'Bash(*batcave*)', 'Bash(*Batcave*)', 'Bash(*BATCAVE*)', 'Bash(*\\\\.\\pipe\\*)', 'Bash(*//./pipe/*)',
 ]
 
 /**

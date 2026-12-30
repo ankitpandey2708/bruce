@@ -1,9 +1,9 @@
-// Saved passwords (Vault) from setup and the command line. The session never runs this (deny rules); the bridge has
+// Saved passwords (Batcave) from setup and the command line. The session never runs this (deny rules); the bridge has
 // its own handle (src/lib/vault.ts realVault).
 //
 //   vault.ts status       {"fits":true|false,"why":...,"admin":...,"installed":...} for this Mac
-//   vault.ts install      a Terminal window with Vault's own installer (a Claude chat he asks to set it up can't type a password)
-// Vault is offered on WhatsApp when a sign-in needs it, not at setup (src/lib/vault.ts, the offer).
+//   vault.ts install      a Terminal window with Batcave's own installer (a Claude chat he asks to set it up can't type a password)
+// Batcave is offered on WhatsApp when a sign-in needs it, not at setup (src/lib/vault.ts, the offer).
 
 import { STATE_DIR, isMain } from '../src/lib/paths.ts'
 import { realVault } from '../src/lib/vault.ts'

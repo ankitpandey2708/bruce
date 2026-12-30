@@ -1,6 +1,6 @@
 // Parts that are switched on but can't work on this Mac, each with the one line that says what would make it work.
 // Fresh-Mac run B (12 Dec 2026): "settings" showed ✅ for "Read and send email" on a token sign-in (Claude Code loads no
-// Gmail connector there) and for "Saved passwords (Vault)" on Macs without a Secure Enclave or without Chrome, where
+// Gmail connector there) and for "Saved passwords (Batcave)" on Macs without a Secure Enclave or without Chrome, where
 // "install vault" itself said it can't go on. "settings" (src/lib/onboarding.ts), the switch lines and `cli status`
 // show these as ⬜ with the line. A part is shown as blocked only when it is known not to work; unknown stays ✅.
 
@@ -22,8 +22,8 @@ export const EMAIL_NO_CONNECTORS = 'Read and send email needs a normal Claude lo
 export const EMAIL_CONNECT = 'Read and send email needs Gmail connected to your Claude account: say connect Gmail.'
 export const EMAIL_KEEP = () => `Read and send email needs Gmail, which you haven't let me use: say let ${PRODUCT.title} use Gmail.`
 export const EMAIL_REAUTH = 'Read and send email needs Gmail signed in again at claude.ai/customize/connectors.'
-export const vaultCant = (why: string) => `Saved passwords (Vault): ${why}, so it can't go on this Mac.`
-export const VAULT_NOT_ADMIN_NOTE = `Saved passwords (Vault): ${NOT_ADMIN.split('. ')[0]}.`
+export const vaultCant = (why: string) => `Saved passwords (Batcave): ${why}, so it can't go on this Mac.`
+export const VAULT_NOT_ADMIN_NOTE = `Saved passwords (Batcave): ${NOT_ADMIN.split('. ')[0]}.`
 
 /**
  * Email: a sign-in that loads no connectors (a saved token, ccd's accounts, a key in the keychain) can never read Gmail;
@@ -46,7 +46,7 @@ export function emailBlock(stateDir: string, o: { kind?: 'login' | 'token'; toke
   return null
 }
 
-/** Vault: in already = works; else only on a Mac that can run it, for an administrator (its installer needs one). */
+/** Batcave: in already = works; else only on a Mac that can run it, for an administrator (its installer needs one). */
 export function vaultBlock(v: VaultLike | null | undefined): string | null {
   if (!v || v.installed()) return null
   const fit = v.fits()

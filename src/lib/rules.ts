@@ -19,7 +19,7 @@ export const RULES = {
   askEmails: 'ask before sending emails: an email goes only on his yes to exactly the email he was shown. Off: it goes at once, and he is told it went',
   askApps: 'ask before changes in his apps (calendar invites and event changes, Drive shares, Slack, Notion, any write through a connector): only on his yes to the exact call. Off: done at once, and he is told',
   askBuying: 'ask before buying, booking or paying: buying, booking, ordering, paying and sending forms on websites wait for his yes to exactly that. Off: done for him, and he is told what was bought or booked and what it cost',
-  moneySites: 'stay out of bank and payment sites: his bank and payment sites are left out of the copied logins, no sign-in window, no Vault there. Off: Bruce may use them too',
+  moneySites: 'stay out of bank and payment sites: his bank and payment sites are left out of the copied logins, no sign-in window, no Batcave there. Off: Bruce may use them too',
   talkCareful: 'careful when talking for him: in talk for me, never agree to money, codes, meetings or plans, never promise anything, never share numbers, addresses or anything private. Off: it answers as he would, those included',
 } as const
 export type Rule = keyof typeof RULES

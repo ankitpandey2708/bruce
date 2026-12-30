@@ -57,7 +57,7 @@ export const SKILL_LINES: Record<Feature, string> = {
   addons: '"build me a feature that …": Claude builds it as an add-on, tests it, and switches it on only after their yes ("my features" lists them)',
   eaMode: '"EA mode for 3 hours": while they are busy, an hourly sweep of their WhatsApp moves what people asked of them to one step short of done and puts replies up for their yes; it never pays, and it ends by itself with a short digest',
   email: '"email Sam that I\'ll be late": it reads their Gmail through Claude\'s own Gmail connector and sends an email only after their yes to exactly the email shown (who it goes to, the subject, any files, the words)',
-  vault: 'when a site stops it at a sign-in, it offers Vault, a free password vault on this Mac (installed only on their yes); then it signs in with their saved passwords and authenticator codes and never sees one; never banking or payment sites, every sign-in logged, "lock vault" stops it',
+  vault: 'when a site stops it at a sign-in, it offers Batcave, a free password vault on this Mac (installed only on their yes); then it signs in with their saved passwords and authenticator codes and never sees one; never banking or payment sites, every sign-in logged, "lock vault" stops it',
   memory: 'it learns from their feedback: corrections and what they like are kept on this Mac, dated, in their words, and used in every chat after (see "What they like" below)',
   reminders: '"remind me at 6 to call Sam", and tasks at a time',
   voice: 'they can talk instead of typing; it hears the voice note',

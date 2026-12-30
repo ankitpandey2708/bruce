@@ -97,7 +97,7 @@ try {
   else if (mode === 'chat') {
     // the same truth as "settings" in the chat: parts that need old chats wait for the laptop switch
     const helper = historyReadable(STATE_DIR)
-    // and parts that can't work on this Mac (email on a token sign-in, Vault where it can't run): ⬜ and their line
+    // and parts that can't work on this Mac (email on a token sign-in, Batcave where it can't run): ⬜ and their line
     const blocked = blockedParts(s, { stateDir: STATE_DIR, vault: realVault({ stateDir: STATE_DIR }), tokenKeychain: process.env.CLAUDE_WA_TOKEN_KEYCHAIN })
     for (const [f, label] of CHAT_LABELS) {
       const works = isOn(s, f) && !blocked[f] && (helper || !(f === 'history' || needsAll(f).includes('history')))

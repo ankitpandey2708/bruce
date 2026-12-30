@@ -16,7 +16,7 @@
 //     end), or the turn called a tool whose outcome the bridge tells them itself (reply, send_check, email_check,
 //     set_feature, change_rule ... ANSWER_TOOLS) and it did not fail: nothing to do;
 //   - such a call failed: one note to the session to send it again;
-//   - the bridge asked them something of its own during that turn (a "say yes" question, an email check, a Vault offer):
+//   - the bridge asked them something of its own during that turn (a "say yes" question, an email check, a Batcave offer):
 //     that question is the turn's answer; one asked later (a send check for their next message) stays the last thing
 //     they see: nothing goes on top of it until it is answered, then this message's turn is judged;
 //   - the turn ended with words for them and no send: those words go to them, quoting their message, through the same
