@@ -64,6 +64,9 @@ test('a message goes from the phone through the bridge, the keeper\'s session an
     await until('the stand-in phone', () => control('/sent'), 60_000, log)
     run('scripts/session-keeper.ts')
     await until('the session to be up (the keeper answered its start-up question)', () => pane().includes('bypass permissions on') || undefined, 120_000, log)
+    // A first channel starts from "now" (no flood of old messages), marked in channel-cursor: a message sent before that
+    // mark is behind it and never relayed. The screen can be up first (a slow Mac runner, 30 Dec): wait for the mark.
+    await until('the channel to mark where it starts', () => existsSync(join(state, 'channel-cursor')) || undefined, 60_000, log)
     await control('/say', { text: 'hello e2e' })
     const reply = await until('the answer on the phone', async () => {
       const sent = (await control('/sent')) as { text?: string }[] | undefined
