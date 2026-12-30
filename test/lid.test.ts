@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { LID_FILE, lidFor, lidNow, type Run } from '../src/platform/lid.ts'
-import { AWAKE_HOURS, KEEP_AWAKE_FILE, KeepAwake, awakeHours, awakeOn, awakeOnWin, awakeWords, clockWords, readSwitch } from '../src/lib/mac.ts'
+import { AWAKE_HOURS, KEEP_AWAKE_FILE, KeepAwake, awakeEndingWin, awakeHours, awakeOn, awakeOnWin, awakeWords, clockWords, readSwitch } from '../src/lib/mac.ts'
 
 /** A stand-in powercfg: the lid on the charger (ac) and on battery (dc), every call noted. `lid: false` = this PC has
  *  no lid at all. */
@@ -155,4 +155,30 @@ test('her words: how long, and the reply says until when', () => {
   assert.equal(clockWords(until, local.getTime()), '18:00')
   assert.equal(clockWords(new Date(2026, 11, 31, 1, 30).toISOString(), local.getTime()), '01:30 tomorrow')
   assert.match(awakeOnWin(until, local.getTime()), /until 18:00, with the lid shut too, plugged in or on battery/)
+})
+
+test('10 minutes before the end, one heads-up (not again after a restart), and none for a run shorter than that', () => {
+  const d = dir()
+  let now = T0
+  const said: string[] = []
+  const make = () => { const k = new KeepAwake({ stateDir: d, platform: 'win32', now: () => now, lid: () => {}, spawnFn: (() => ({ exitCode: null, on() { return this }, kill() {} })) as any }); k.onEnding = u => { said.push(u) }; return k }
+  try {
+    writeFileSync(join(d, KEEP_AWAKE_FILE), JSON.stringify({ on: true, at: new Date(T0).toISOString(), until: new Date(T0 + 3 * H).toISOString() }))
+    const ka = make()
+    now = T0 + 3 * H - 11 * 60_000; ka.sync()
+    assert.equal(said.length, 0, '11 minutes before: nothing yet')
+    now = T0 + 3 * H - 10 * 60_000; ka.sync()
+    assert.deepEqual(said, [new Date(T0 + 3 * H).toISOString()])
+    now += 60_000; make().sync()
+    assert.equal(said.length, 1, 'a restarted bridge does not say it again')
+    // a later end (she kept it going): a new heads-up for that one
+    writeFileSync(join(d, KEEP_AWAKE_FILE), JSON.stringify({ ...readSwitch(d, KEEP_AWAKE_FILE), until: new Date(T0 + 6 * H).toISOString() }))
+    now = T0 + 6 * H - 5 * 60_000; make().sync()
+    assert.equal(said.length, 2)
+    // a 5-minute run: no 10-minute warning
+    writeFileSync(join(d, KEEP_AWAKE_FILE), JSON.stringify({ on: true, at: new Date(now).toISOString(), until: new Date(now + 5 * 60_000).toISOString() }))
+    make().sync()
+    assert.equal(said.length, 2)
+    assert.match(awakeEndingWin(new Date(2026, 11, 30, 18, 40).toISOString(), new Date(2026, 11, 30, 18, 30).getTime()), /at 18:40.*keep my PC awake for 3 hours/)
+  } finally { rmSync(d, { recursive: true, force: true }) }
 })

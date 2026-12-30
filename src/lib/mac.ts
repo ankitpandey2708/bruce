@@ -79,7 +79,7 @@ export function notifyMac(title: string, text: string): Promise<boolean> {
 export const KEEP_AWAKE_FILE = 'keep-awake.json'
 export const OPEN_WHATSAPP_FILE = 'open-whatsapp.json'
 
-export type Switch = { on: boolean; at?: string; boot?: number; until?: string }
+export type Switch = { on: boolean; at?: string; boot?: number; until?: string; warned?: string }
 export function readSwitch(stateDir: string, file: string): Switch {
   try { const d = JSON.parse(readFileSync(join(stateDir, file), 'utf8')); return { ...d, on: d?.on === true } } catch { return { on: false } }
 }
@@ -92,6 +92,8 @@ export function writeSwitch(stateDir: string, file: string, v: Switch): void {
 /** Windows: keep-awake ends by itself, as lfg does on a Mac: 3 hours unless she says how long. */
 export const AWAKE_HOURS = 3
 export const AWAKE_MAX_HOURS = 72
+/** Windows: a WhatsApp heads-up this long before keep-awake ends, as lfg's notification (WARN_SECS) */
+export const AWAKE_WARN_MS = 10 * 60_000
 
 /** Keep-awake on (her words, or `awake on [hours]`): the switch, and on Windows when it ends. Saying it again while it
  *  is on never cuts a longer run short (lfg's rule). Returns the end (Windows) or undefined (a Mac: no end). */
@@ -124,15 +126,23 @@ export class KeepAwake {
   private o: { stateDir: string; spawnFn?: typeof spawn; pid?: number; lid?: (on: boolean, stateDir: string) => unknown; platform?: NodeJS.Platform; now?: () => number }
   /** run once when keep-awake ended by itself (Windows) */
   onEnded?: () => void
+  /** run once, 10 minutes before keep-awake ends by itself (Windows), with the end */
+  onEnding?: (until: string) => void
   constructor(o: { stateDir: string; spawnFn?: typeof spawn; pid?: number; lid?: (on: boolean, stateDir: string) => unknown; platform?: NodeJS.Platform; now?: () => number }) { this.o = o }
   get holding(): boolean { return !!this.child && this.child.exitCode == null }
   sync(): boolean {
     const sw = readSwitch(this.o.stateDir, KEEP_AWAKE_FILE), now = (this.o.now ?? Date.now)()
-    let on = sw.on, ended = false
+    let on = sw.on, ended = false, ending = ''
     if (on && (this.o.platform ?? process.platform) === 'win32') {
       const until = Date.parse(sw.until ?? '')
       if (!until) awakeOn(this.o.stateDir, AWAKE_HOURS, now, 'win32')
       else if (now >= until) { writeSwitch(this.o.stateDir, KEEP_AWAKE_FILE, { on: false }); on = false; ended = true }
+      // the heads-up, once for this end (kept in the switch, so a restart does not say it again), and only for a run
+      // that was longer than that when it was set (lfg's rule: a 5-minute run gets no 10-minute warning)
+      else if (until - now <= AWAKE_WARN_MS && sw.warned !== sw.until && until - (Date.parse(sw.at ?? '') || 0) > AWAKE_WARN_MS) {
+        writeSwitch(this.o.stateDir, KEEP_AWAKE_FILE, { ...sw, warned: sw.until })
+        ending = sw.until!
+      }
     }
     const lid = this.o.lid ?? lidFor
     lid(on, this.o.stateDir)   // Windows: the lid shut does nothing while it is on, and comes back after (src/platform/lid.ts)
@@ -149,6 +159,7 @@ export class KeepAwake {
       this.child = null
     }
     if (ended) try { this.onEnded?.() } catch {}
+    if (ending) try { this.onEnding?.(ending) } catch {}
     return on
   }
   stop(): void { try { this.child?.kill('SIGTERM') } catch {}; this.child = null }
@@ -182,6 +193,8 @@ export const AWAKE_ON = 'Done. Your Mac stays awake while it is plugged in, so I
 /** Windows: on until a time, lid shut or not, plugged in or not (lfg's way). */
 export const awakeOnWin = (until: string, now = Date.now()) =>
   `Done. Your PC stays awake until ${clockWords(until, now)}, with the lid shut too, plugged in or on battery, so I can answer any time. The screen can still turn off. Then it sleeps as usual again. Say let my PC sleep to stop sooner, or keep my PC awake for 6 hours for longer.`
+export const awakeEndingWin = (until: string, now = Date.now()) =>
+  `Heads-up: your PC goes back to sleeping as usual at ${clockWords(until, now)}, and closing the lid will put it to sleep. Say keep my PC awake for 3 hours to keep it going.`
 export const AWAKE_ENDED = 'Your PC\'s keep-awake time is up: it sleeps as usual again, and closing the lid puts it to sleep. Say keep my PC awake for another 3 hours.'
 export const AWAKE_OFF = 'OK. Your Mac sleeps as usual again, and I answer only while it is awake.'
 

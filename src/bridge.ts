@@ -83,7 +83,7 @@ import { type ConnectControl, OTHER_MAIL, OUTLOOK_NOTE, type Service, SERVICES, 
 import { forPc, VAULT_INSTALL } from './lib/vault.ts'
 import { ALREADY as VAULT_ALREADY, BUSY as VAULT_BUSY, INSTALL_CALLED_OFF as VAULT_INSTALL_CALLED_OFF, LOCK_FAILED as VAULT_LOCK_FAILED, NONE as VAULT_NONE, LOCKED_TEXT as VAULT_LOCKED, NOT_ADMIN as VAULT_NOT_ADMIN, NOT_FINISHED as VAULT_NOT_FINISHED, NOT_INSTALLED as VAULT_NOT_INSTALLED, OFFER_CODE_LINE, OPEN_NOW as VAULT_OPEN_NOW, OPENING as VAULT_OPENING, REMOVED as VAULT_REMOVED, REMOVE_WHEN_BACK as VAULT_REMOVE_WHEN_BACK, REMOVING as VAULT_REMOVING, VAULT_OFF, VAULT_TAG, WHEN_BACK as VAULT_WHEN_BACK, type VaultControl, type VaultOffer, VaultRefused, declinedText, installedText, isMailSite, isMoneySite, logUse, moneyRefusal, notFitText, offerLine, offeredLately, readVaultOffer, realVault, replyText as vaultReplyText, siteOf, useVault, vaultWords, writeVaultOffer } from './lib/vault.ts'
 import { NO_APPS_ON_SIGNIN, appOffText, appOnText, appUnknownText, appsListText, appsWords, choose as chooseApp, findApp, firstAppsText, newAppsText, personal as personalApp, readLast as readAppsLast, readTold, shownRows as appRows, writeTold } from './lib/apps.ts'
-import { AWAKE_ENDED, AWAKE_OFF, AWAKE_ON, AWAY_FOR_LOGINS, awakeHours, awakeOn, awakeOnWin, KEEP_AWAKE_FILE, KeepAwake, WHATSAPP_APP, atMac, awakeWords, linkLostNote, loggedOutNote, neverLinkedNote, notifyMac, openWhatsAppOnce, readSwitch, writeSwitch } from './lib/mac.ts'
+import { AWAKE_ENDED, AWAKE_OFF, AWAKE_ON, AWAY_FOR_LOGINS, awakeEndingWin, awakeHours, awakeOn, awakeOnWin, KEEP_AWAKE_FILE, KeepAwake, WHATSAPP_APP, atMac, awakeWords, linkLostNote, loggedOutNote, neverLinkedNote, notifyMac, openWhatsAppOnce, readSwitch, writeSwitch } from './lib/mac.ts'
 import { VOICE_NOT_READY, VOICE_READY, transcribe, voiceReady } from './lib/transcribe.ts'
 import { type BlockedKind, type BridgeSpell, blockedLine, readSpell, stillLine, writeSpell } from './lib/claude-blocked.ts'
 import { type Held, LAPTOP_TAG, LaptopAsks, askAnswer, closedText, laptopWords, notNowText, openText } from './lib/laptop-asks.ts'
@@ -8831,6 +8831,8 @@ async function main(): Promise<void> {
   })
   // Windows: keep-awake's time is up (KeepAwake.sync, every minute): she hears it ended, the lid is back
   if (keepAwake) keepAwake.onEnded = () => { log('keep_awake_ended', {}); void bridge.sendSelf(AWAKE_ENDED, undefined, 'msg', true, 'notice').catch(() => {}) }
+  // and 10 minutes before, so she can keep it going from her phone (lfg's notification, on WhatsApp)
+  if (keepAwake) keepAwake.onEnding = until => { log('keep_awake_ending', { until }); void bridge.sendSelf(awakeEndingWin(until), undefined, 'msg', true, 'notice').catch(() => {}) }
   await bridge.listen()
   log('listening', { port: DEFAULT_PORT })
   if (existsSync(join(sessionDir, 'creds.json')) || existsSync(join(sessionDir, 'creds.json.bak'))) await bridge.connect()
