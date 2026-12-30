@@ -74,32 +74,68 @@ export function notifyMac(title: string, text: string): Promise<boolean> {
 
 // ---------------------------------------------------------------------------------------------------- her two switches
 
-/** keep-awake.json: { on, at }. open-whatsapp.json: { on, at, boot } (boot = the Mac start it was last opened in). */
+/** keep-awake.json: { on, at, until? } (until: Windows, when it ends by itself). open-whatsapp.json: { on, at, boot }
+ *  (boot = the Mac start it was last opened in). */
 export const KEEP_AWAKE_FILE = 'keep-awake.json'
 export const OPEN_WHATSAPP_FILE = 'open-whatsapp.json'
 
-export function readSwitch(stateDir: string, file: string): { on: boolean; at?: string; boot?: number } {
+export type Switch = { on: boolean; at?: string; boot?: number; until?: string }
+export function readSwitch(stateDir: string, file: string): Switch {
   try { const d = JSON.parse(readFileSync(join(stateDir, file), 'utf8')); return { ...d, on: d?.on === true } } catch { return { on: false } }
 }
-export function writeSwitch(stateDir: string, file: string, v: { on: boolean; at?: string; boot?: number }): void {
+export function writeSwitch(stateDir: string, file: string, v: Switch): void {
   const p = join(stateDir, file)
   writeFileSync(p + '.tmp', JSON.stringify({ ...v, at: v.at ?? new Date().toISOString() }))
   renameSync(p + '.tmp', p)
 }
 
+/** Windows: keep-awake ends by itself, as lfg does on a Mac: 3 hours unless she says how long. */
+export const AWAKE_HOURS = 3
+export const AWAKE_MAX_HOURS = 72
+
+/** Keep-awake on (her words, or `awake on [hours]`): the switch, and on Windows when it ends. Saying it again while it
+ *  is on never cuts a longer run short (lfg's rule). Returns the end (Windows) or undefined (a Mac: no end). */
+export function awakeOn(stateDir: string, hours = AWAKE_HOURS, now = Date.now(), platform: NodeJS.Platform = process.platform): string | undefined {
+  if (platform !== 'win32') { writeSwitch(stateDir, KEEP_AWAKE_FILE, { on: true }); return undefined }
+  const was = readSwitch(stateDir, KEEP_AWAKE_FILE), before = was.on ? Date.parse(was.until ?? '') || 0 : 0
+  const until = new Date(Math.max(before, now + Math.min(Math.max(hours, 1), AWAKE_MAX_HOURS) * 3_600_000)).toISOString()
+  writeSwitch(stateDir, KEEP_AWAKE_FILE, { on: true, until })
+  return until
+}
+
+/** When it ends, on this computer's clock: "18:40", "18:40 tomorrow", or "18:40 on Thu 2 Jan". */
+export function clockWords(iso: string, now = Date.now()): string {
+  const t = new Date(iso), hm = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`
+  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const days = Math.round((day(t) - day(new Date(now))) / 86_400_000)
+  if (days <= 0) return hm
+  if (days === 1) return `${hm} tomorrow`
+  return `${hm} on ${t.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '')}`
+}
+
 /**
- * Holds "don't sleep while plugged in" for as long as this process lives (`caffeinate -s -w <pid>`: it ends by itself
- * when the bridge ends, however it ends). sync() starts or stops it to match the switch.
+ * Holds "don't sleep" for as long as this process lives (macOS: `caffeinate -s -w <pid>`, while plugged in; Windows: a
+ * sleep request, on battery too; either ends by itself when the bridge ends, however it ends). sync() starts or stops
+ * it to match the switch. On Windows the switch has an end: once it has passed, sync() turns it off, the lid comes back
+ * and onEnded runs (the bridge tells her). A switch from before ends (0.1.16) gets one now.
  */
 export class KeepAwake {
   private child: ChildProcess | null = null
-  private o: { stateDir: string; spawnFn?: typeof spawn; pid?: number; lid?: (on: boolean, stateDir: string) => unknown }
-  constructor(o: { stateDir: string; spawnFn?: typeof spawn; pid?: number; lid?: (on: boolean, stateDir: string) => unknown }) { this.o = o }
+  private o: { stateDir: string; spawnFn?: typeof spawn; pid?: number; lid?: (on: boolean, stateDir: string) => unknown; platform?: NodeJS.Platform; now?: () => number }
+  /** run once when keep-awake ended by itself (Windows) */
+  onEnded?: () => void
+  constructor(o: { stateDir: string; spawnFn?: typeof spawn; pid?: number; lid?: (on: boolean, stateDir: string) => unknown; platform?: NodeJS.Platform; now?: () => number }) { this.o = o }
   get holding(): boolean { return !!this.child && this.child.exitCode == null }
   sync(): boolean {
-    const on = readSwitch(this.o.stateDir, KEEP_AWAKE_FILE).on
+    const sw = readSwitch(this.o.stateDir, KEEP_AWAKE_FILE), now = (this.o.now ?? Date.now)()
+    let on = sw.on, ended = false
+    if (on && (this.o.platform ?? process.platform) === 'win32') {
+      const until = Date.parse(sw.until ?? '')
+      if (!until) awakeOn(this.o.stateDir, AWAKE_HOURS, now, 'win32')
+      else if (now >= until) { writeSwitch(this.o.stateDir, KEEP_AWAKE_FILE, { on: false }); on = false; ended = true }
+    }
     const lid = this.o.lid ?? lidFor
-    lid(on, this.o.stateDir)   // Windows: the lid shut does nothing while plugged in, and comes back after (src/platform/lid.ts)
+    lid(on, this.o.stateDir)   // Windows: the lid shut does nothing while it is on, and comes back after (src/platform/lid.ts)
     if (on && !this.holding) {
       try {
         const [cmd, args] = keepAwakeCommand(this.o.pid ?? process.pid) // caffeinate on macOS, a sleep request on Windows
@@ -112,17 +148,24 @@ export class KeepAwake {
       try { this.child.kill('SIGTERM') } catch {}
       this.child = null
     }
+    if (ended) try { this.onEnded?.() } catch {}
     return on
   }
   stop(): void { try { this.child?.kill('SIGTERM') } catch {}; this.child = null }
 }
 
-/** Her words for the keep-awake switch (exact phrases, no model), or null. */
+const FOR_HOURS = / for (\d{1,2}) ?(?:hours?|hrs?|h)$/
+/** Her words for the keep-awake switch (exact phrases, no model), or null. "... for 6 hours" says how long (Windows). */
 export function awakeWords(text: string): 'on' | 'off' | null {
-  const t = text.trim().toLowerCase().replace(/[.!]+$/, '').replace(/\s+/g, ' ')
-  if (/^(please )?(keep|stay) (my |the |this )?(mac|laptop|macbook|computer|pc)? ?awake( please)?$|^keep awake on$|^turn on keep awake$/.test(t)) return 'on'
-  if (/^(please )?(let|allow) (my |the |this )?(mac|laptop|macbook|computer|pc) (to )?sleep( again)?( please)?$|^stop keeping (my |the |this )?(mac|laptop|macbook|computer|pc) awake$|^keep awake off$|^turn off keep awake$/.test(t)) return 'off'
+  const t = text.trim().toLowerCase().replace(/[.!]+$/, '').replace(/\s+/g, ' ').replace(/ please$/, '').replace(FOR_HOURS, '')
+  if (/^(please )?(keep|stay) (my |the |this )?(mac|laptop|macbook|computer|pc)? ?awake$|^keep awake on$|^turn on keep awake$/.test(t)) return 'on'
+  if (/^(please )?(let|allow) (my |the |this )?(mac|laptop|macbook|computer|pc) (to )?sleep( again)?$|^stop keeping (my |the |this )?(mac|laptop|macbook|computer|pc) awake$|^keep awake off$|^turn off keep awake$/.test(t)) return 'off'
   return null
+}
+/** The hours in "keep my PC awake for 6 hours", or undefined. */
+export function awakeHours(text: string): number | undefined {
+  const m = FOR_HOURS.exec(text.trim().toLowerCase().replace(/[.!]+$/, '').replace(/\s+/g, ' ').replace(/ please$/, ''))
+  return m ? Number(m[1]) : undefined
 }
 
 /** "copy my logins" from the phone while she is away from the Mac (FB-19): nothing opens. */
@@ -135,9 +178,11 @@ export const linkLostNote = (title: string) => `${title} lost its WhatsApp link 
 /** WhatsApp was never linked on this Mac (the setup's code was skipped, or nobody scanned it in time): the owner's words, 23 Dec 2026. */
 export const neverLinkedNote = (title: string) => `${title} isn't linked to WhatsApp yet, so it can't answer you there. Open the Claude app on this Mac and say: link ${title}'s WhatsApp.`
 
-export const AWAKE_ON = process.platform === 'win32'
-  ? 'Done. Your PC stays awake while it is plugged in, also with the lid shut, so I can answer any time. The screen can still turn off. On battery it sleeps as usual. Say let my PC sleep to stop this, and the lid does what it did before.'
-  : 'Done. Your Mac stays awake while it is plugged in, so I can answer any time. The screen can still turn off. With the lid shut it still sleeps. Say let my Mac sleep to stop this.'
+export const AWAKE_ON = 'Done. Your Mac stays awake while it is plugged in, so I can answer any time. The screen can still turn off. With the lid shut it still sleeps. Say let my Mac sleep to stop this.'
+/** Windows: on until a time, lid shut or not, plugged in or not (lfg's way). */
+export const awakeOnWin = (until: string, now = Date.now()) =>
+  `Done. Your PC stays awake until ${clockWords(until, now)}, with the lid shut too, plugged in or on battery, so I can answer any time. The screen can still turn off. Then it sleeps as usual again. Say let my PC sleep to stop sooner, or keep my PC awake for 6 hours for longer.`
+export const AWAKE_ENDED = 'Your PC\'s keep-awake time is up: it sleeps as usual again, and closing the lid puts it to sleep. Say keep my PC awake for another 3 hours.'
 export const AWAKE_OFF = 'OK. Your Mac sleeps as usual again, and I answer only while it is awake.'
 
 /** The Mac's start time (seconds), so "once per Mac start" can be told apart from a bridge restart. */

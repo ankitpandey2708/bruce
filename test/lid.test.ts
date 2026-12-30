@@ -2,39 +2,44 @@
 // nothing here changes this computer's real power settings.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { LID_FILE, lidFor, lidNow, type Run } from '../src/platform/lid.ts'
-import { awakeWords } from '../src/lib/mac.ts'
+import { AWAKE_HOURS, KEEP_AWAKE_FILE, KeepAwake, awakeHours, awakeOn, awakeOnWin, awakeWords, clockWords, readSwitch } from '../src/lib/mac.ts'
 
-/** A stand-in powercfg: one lid value, every call noted. `lid: false` = this PC has no lid at all. */
-function fakePowercfg(start: number, o: { lid?: boolean; failSet?: boolean } = {}) {
-  let ac = start
+/** A stand-in powercfg: the lid on the charger (ac) and on battery (dc), every call noted. `lid: false` = this PC has
+ *  no lid at all. */
+function fakePowercfg(start: number, o: { lid?: boolean; failSet?: boolean; dc?: number } = {}) {
+  let ac = start, dc = o.dc ?? start
   const calls: string[][] = []
   const run: Run = args => {
     calls.push(args)
     if (args[0] === '/qh') {
       if (o.lid === false) return { status: 0, stdout: 'Power Scheme GUID: 381b  (Balanced)\n  Subgroup GUID: 4f97  (Power buttons and lid)\n' }
-      return { status: 0, stdout: `    Power Setting GUID: 5ca8  (Lid close action)\n      Possible Setting Index: 000\n      Possible Setting Index: 001\n    Current AC Power Setting Index: 0x0000000${ac}\n    Current DC Power Setting Index: 0x00000001\n` }
+      return { status: 0, stdout: `    Power Setting GUID: 5ca8  (Lid close action)\n      Possible Setting Index: 000\n      Possible Setting Index: 001\n    Current AC Power Setting Index: 0x0000000${ac}\n    Current DC Power Setting Index: 0x0000000${dc}\n` }
     }
     if (args[0] === '/setacvalueindex') { if (o.failSet) return { status: 1, stdout: '' }; ac = Number(args[4]); return { status: 0, stdout: '' } }
+    if (args[0] === '/setdcvalueindex') { if (o.failSet) return { status: 1, stdout: '' }; dc = Number(args[4]); return { status: 0, stdout: '' } }
     return { status: 0, stdout: '' }
   }
-  return { run, calls, ac: () => ac }
+  return { run, calls, ac: () => ac, dc: () => dc }
 }
 const dir = () => mkdtempSync(join(tmpdir(), 'lid-'))
 const win = (run: Run) => ({ platform: 'win32' as const, run })
 
-test('keep-awake on: closing the lid does nothing while plugged in, and what it did is kept; off puts it back', () => {
-  const d = dir(), p = fakePowercfg(1)
+test('keep-awake on: closing the lid does nothing, plugged in or on battery, and what it did is kept; off puts it back', () => {
+  const d = dir(), p = fakePowercfg(1, { dc: 2 })
   try {
     assert.equal(lidFor(true, d, win(p.run)), 'set')
     assert.equal(p.ac(), 0)
-    assert.equal(JSON.parse(readFileSync(join(d, LID_FILE), 'utf8')).ac, 1)
+    assert.equal(p.dc(), 0, 'on battery too, as lfg (pmset -a)')
+    const kept = JSON.parse(readFileSync(join(d, LID_FILE), 'utf8'))
+    assert.deepEqual([kept.ac, kept.dc], [1, 2])
     assert.ok(p.calls.some(c => c[0] === '/setactive'), 'the change applies now, not at the next plan switch')
     assert.equal(lidFor(false, d, win(p.run)), 'restored')
     assert.equal(p.ac(), 1)
+    assert.equal(p.dc(), 2)
     assert.equal(existsSync(join(d, LID_FILE)), false)
   } finally { rmSync(d, { recursive: true, force: true }) }
 })
@@ -82,4 +87,72 @@ test('"keep my PC awake" and "let my PC sleep" are the keep-awake words too', ()
   assert.equal(awakeWords('Let my PC sleep.'), 'off')
   assert.equal(awakeWords('stop keeping my pc awake'), 'off')
   assert.equal(awakeWords('keep my Mac awake'), 'on')
+})
+
+test('what 0.1.16 kept (the charger only) is put back as it was, and battery is left alone', () => {
+  const d = dir(), p = fakePowercfg(0, { dc: 1 })
+  try {
+    writeFileSync(join(d, LID_FILE), JSON.stringify({ ac: 1, at: '2026-12-30T10:00:00Z' }))
+    assert.equal(lidFor(false, d, win(p.run)), 'restored')
+    assert.deepEqual([p.ac(), p.dc()], [1, 1])
+    assert.equal(p.calls.filter(c => c[0] === '/setdcvalueindex').length, 0)
+  } finally { rmSync(d, { recursive: true, force: true }) }
+})
+
+const H = 3_600_000, T0 = Date.parse('2026-12-30T12:00:00Z')
+
+test('Windows keep-awake is on for 3 hours, or the hours given; saying it again never cuts a longer run short', () => {
+  const d = dir()
+  try {
+    assert.equal(Date.parse(awakeOn(d, AWAKE_HOURS, T0, 'win32')!), T0 + 3 * H)
+    assert.equal(Date.parse(awakeOn(d, 6, T0, 'win32')!), T0 + 6 * H, 'longer: taken')
+    assert.equal(Date.parse(awakeOn(d, 1, T0 + H, 'win32')!), T0 + 6 * H, 'shorter: the longer end stays')
+    assert.equal(Date.parse(awakeOn(d, 500, T0, 'win32')!), T0 + 72 * H, 'at most 72 hours')
+    assert.equal(awakeOn(d, 3, T0, 'darwin'), undefined, 'a Mac: no end (lfg is for its lid)')
+    assert.equal(readSwitch(d, KEEP_AWAKE_FILE).until, undefined)
+  } finally { rmSync(d, { recursive: true, force: true }) }
+})
+
+test('once its time has passed, keep-awake ends by itself: the switch off, the lid back, the hold let go, her told once', () => {
+  const d = dir()
+  let now = T0, ended = 0
+  const lids: boolean[] = [], killed: string[] = []
+  const fakeChild = () => { const c: any = { exitCode: null, on: () => c, kill: (s: string) => { killed.push(s); c.exitCode = 0 } }; return c }
+  const ka = new KeepAwake({ stateDir: d, platform: 'win32', now: () => now, lid: on => { lids.push(on) }, spawnFn: (() => fakeChild()) as any })
+  ka.onEnded = () => { ended++ }
+  try {
+    awakeOn(d, 3, T0, 'win32')
+    assert.equal(ka.sync(), true); assert.equal(ka.holding, true)
+    now = T0 + 3 * H - 60_000
+    assert.equal(ka.sync(), true, 'a minute before the end: still on')
+    now = T0 + 3 * H
+    assert.equal(ka.sync(), false)
+    assert.equal(readSwitch(d, KEEP_AWAKE_FILE).on, false)
+    assert.deepEqual(lids, [true, true, false], 'the lid is put back at the end')
+    assert.deepEqual(killed, ['SIGTERM'], 'the hold is let go')
+    assert.equal(ended, 1)
+    ka.sync()
+    assert.equal(ended, 1, 'told once')
+  } finally { rmSync(d, { recursive: true, force: true }) }
+})
+
+test('a keep-awake switched on before it had an end (0.1.16) gets 3 hours from now', () => {
+  const d = dir()
+  try {
+    writeFileSync(join(d, KEEP_AWAKE_FILE), JSON.stringify({ on: true, at: '2026-12-30T09:00:00Z' }))
+    const ka = new KeepAwake({ stateDir: d, platform: 'win32', now: () => T0, lid: () => {}, spawnFn: (() => ({ exitCode: null, on() { return this }, kill() {} })) as any })
+    assert.equal(ka.sync(), true)
+    assert.equal(Date.parse(readSwitch(d, KEEP_AWAKE_FILE).until!), T0 + 3 * H)
+  } finally { rmSync(d, { recursive: true, force: true }) }
+})
+
+test('her words: how long, and the reply says until when', () => {
+  assert.equal(awakeWords('keep my PC awake for 6 hours'), 'on')
+  assert.equal(awakeHours('keep my PC awake for 6 hours'), 6)
+  assert.equal(awakeHours('Keep my pc awake for 2h please.'), 2)
+  assert.equal(awakeHours('keep my PC awake'), undefined)
+  const local = new Date(2026, 11, 30, 15, 0), until = new Date(2026, 11, 30, 18, 0).toISOString()
+  assert.equal(clockWords(until, local.getTime()), '18:00')
+  assert.equal(clockWords(new Date(2026, 11, 31, 1, 30).toISOString(), local.getTime()), '01:30 tomorrow')
+  assert.match(awakeOnWin(until, local.getTime()), /until 18:00, with the lid shut too, plugged in or on battery/)
 })

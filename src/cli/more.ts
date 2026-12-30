@@ -9,6 +9,7 @@ import { loadConf } from './ctx.ts'
 import { cur, kit } from './core.ts'
 import { findProgram } from '../platform/bins.ts'
 import { lidFor } from '../platform/lid.ts'
+import { AWAKE_HOURS, awakeOn, clockWords } from '../lib/mac.ts'
 
 const writeSwitch = (ctx: Ctx, file: string, on: boolean) => {
   const p = join(ctx.state, file)
@@ -17,17 +18,20 @@ const writeSwitch = (ctx: Ctx, file: string, on: boolean) => {
 }
 const switchOn = (ctx: Ctx, file: string) => { try { return JSON.parse(readFileSync(join(ctx.state, file), 'utf8')).on === true } catch { return false } }
 
-/** awake on | off: kept awake while plugged in (the bridge holds it; no password); with nothing, on or off now. */
+/** awake on [hours] | off: kept awake (the bridge holds it; no password). A Mac: while plugged in, until off. Windows:
+ *  lid shut or not, plugged in or not, for 3 hours or the hours given (as lfg does on a Mac). With nothing: on or off now. */
 export function awake(ctx: Ctx, o: Out, args: string[]): number {
   loadConf(ctx)
   const [w] = args
   if (w === 'on' || w === 'off') {
-    writeSwitch(ctx, 'keep-awake.json', w === 'on')
+    const hours = Number(args[1]) || AWAKE_HOURS
+    const until = w === 'on' ? awakeOn(ctx.state, hours, Date.now(), ctx.win ? 'win32' : 'darwin') : undefined
+    if (w === 'off') writeSwitch(ctx, 'keep-awake.json', false)
     // Windows: the lid now, not at the bridge's next minute (and also when the bridge is not running)
     // (never in a test copy: ctx.standin or ctx.sandbox, so a test never changes this PC's real lid)
     const lid = ctx.standin || ctx.sandbox ? 'none' : lidFor(w === 'on', ctx.state, { platform: ctx.win ? 'win32' : 'darwin' })
-    if (w === 'on') o.ok('it stays awake while plugged in', ctx.win
-      ? (lid === 'none' ? 'within a minute' : 'also with the lid shut; on battery it sleeps as usual')
+    if (w === 'on') o.ok(ctx.win && until ? `it stays awake until ${clockWords(until)}` : 'it stays awake while plugged in', ctx.win
+      ? (lid === 'none' ? 'within a minute; then it sleeps as usual' : 'with the lid shut too, plugged in or on battery; then it sleeps as usual')
       : 'within a minute; the lid shut still sleeps')
     else o.ok('it sleeps as usual again', lid === 'restored' ? 'the lid does what it did before' : undefined)
     return 0

@@ -1,9 +1,10 @@
-// The lid shut on a Windows laptop, while it is plugged in. "Keep my PC awake" also makes closing the lid do nothing
-// then (on battery it still sleeps, so a laptop in a bag doesn't run hot); "let my PC sleep" puts back what the lid did
-// before. A per-user power setting, so no administrator: `powercfg /setacvalueindex ... LIDACTION`. Windows hides that
-// setting on many laptops, so it is read with /qh (which lists hidden ones too). The Mac's lid is lfg's job, not this.
+// The lid shut on a Windows laptop, as lfg does it on a Mac (github.com/udayanwalvekar/lfg: `pmset -a disablesleep 1`,
+// on the charger and on battery, for a few hours). "Keep my PC awake" also makes closing the lid do nothing, plugged
+// in or not, for as long as keep-awake is on (3 hours unless she says, src/lib/mac.ts KeepAwake); then, or on "let my PC
+// sleep", the lid does what it did before. Per-user power settings, so no administrator: `powercfg /setacvalueindex` and
+// `/setdcvalueindex ... LIDACTION`. Windows hides them on many laptops, so they are read with /qh (hidden ones too).
 // What the lid did before is kept in the state folder, once: set again only after it was put back, so a change the person
-// makes meanwhile stands, and a restart of Bruce changes nothing.
+// makes meanwhile stands, and a restart of Bruce changes nothing. A file from 0.1.16 (charger only) puts back that one.
 
 import { spawnSync } from 'node:child_process'
 import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
@@ -17,25 +18,35 @@ const powercfg: Run = args => {
   return { status: r.status, stdout: r.stdout || '' }
 }
 
-/** What closing the lid does on AC power now (0 nothing, 1 sleep, 2 hibernate, 3 shut down), or null: no lid, or
- *  powercfg could not say. The labels are in Windows' own language, so the value is found by its form: the first
- *  0x........ is the AC one (the DC one follows; the choices are listed as plain 000, 001 ...). */
-export function lidNow(run: Run = powercfg): number | null {
+export type Lid = { ac: number; dc?: number }
+
+/** What closing the lid does now (0 nothing, 1 sleep, 2 hibernate, 3 shut down) on the charger (ac) and on battery
+ *  (dc), or null: no lid, or powercfg could not say. The labels are in Windows' own language, so the values are found
+ *  by their form: the first 0x........ is the AC one, the second the DC one (the choices are listed as 000, 001 ...).
+ *  A desktop has no battery setting: dc is left out then. */
+export function lidNow(run: Run = powercfg): Lid | null {
   const r = run(['/qh', 'SCHEME_CURRENT', 'SUB_BUTTONS', 'LIDACTION'])
   if (r.status !== 0) return null
-  const m = /0x([0-9a-f]{8})/i.exec(r.stdout)
-  return m ? parseInt(m[1], 16) : null
+  const m = [...r.stdout.matchAll(/0x([0-9a-f]{8})/gi)].map(x => parseInt(x[1], 16))
+  if (!m.length) return null
+  return m.length > 1 ? { ac: m[0], dc: m[1] } : { ac: m[0] }
 }
 
-const setLid = (n: number, run: Run) =>
-  run(['/setacvalueindex', 'SCHEME_CURRENT', 'SUB_BUTTONS', 'LIDACTION', String(n)]).status === 0
+const setLid = (l: Lid, run: Run) =>
+  run(['/setacvalueindex', 'SCHEME_CURRENT', 'SUB_BUTTONS', 'LIDACTION', String(l.ac)]).status === 0
+  && (l.dc === undefined || run(['/setdcvalueindex', 'SCHEME_CURRENT', 'SUB_BUTTONS', 'LIDACTION', String(l.dc)]).status === 0)
   && run(['/setactive', 'SCHEME_CURRENT']).status === 0
 
-const savedLid = (file: string): number | null => {
-  try { const v = JSON.parse(readFileSync(file, 'utf8')).ac; return Number.isInteger(v) && v >= 0 && v <= 3 ? v : null } catch { return null }
+const ok = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 3
+const savedLid = (file: string): Lid | null => {
+  try {
+    const j = JSON.parse(readFileSync(file, 'utf8'))
+    if (!ok(j.ac)) return null
+    return ok(j.dc) ? { ac: j.ac, dc: j.dc } : { ac: j.ac }
+  } catch { return null }
 }
 
-/** Keep-awake on: closing the lid does nothing while plugged in, and what it did is kept. Off: that is put back.
+/** Keep-awake on: closing the lid does nothing, on the charger and on battery, and what it did is kept. Off: that is put back.
  *  Windows only; elsewhere, or with no lid, nothing. Cheap when nothing changes (no powercfg run): sync() calls it
  *  every minute. Never throws. */
 export function lidFor(on: boolean, stateDir: string, o: { platform?: NodeJS.Platform; run?: Run } = {}): 'set' | 'kept' | 'restored' | 'none' {
@@ -46,8 +57,9 @@ export function lidFor(on: boolean, stateDir: string, o: { platform?: NodeJS.Pla
       if (saved !== null) return 'kept'
       const now = lidNow(run)
       if (now === null) return 'none'
-      writeFileSync(file + '.tmp', JSON.stringify({ ac: now, at: new Date().toISOString() })); renameSync(file + '.tmp', file)
-      if (now !== 0 && !setLid(0, run)) { rmSync(file, { force: true }); return 'none' }
+      writeFileSync(file + '.tmp', JSON.stringify({ ...now, at: new Date().toISOString() })); renameSync(file + '.tmp', file)
+      const off: Lid = now.dc === undefined ? { ac: 0 } : { ac: 0, dc: 0 }
+      if ((now.ac !== 0 || (now.dc ?? 0) !== 0) && !setLid(off, run)) { setLid(now, run); rmSync(file, { force: true }); return 'none' }
       return 'set'
     }
     if (saved === null) return 'none'

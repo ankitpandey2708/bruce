@@ -74,7 +74,9 @@ export async function status(ctx: Ctx): Promise<number> {
     else if (!existsSync('/Applications/WhatsApp.app')) o.skip('Old chats', `need WhatsApp for Mac first (free: whatsapp.com/download), then ${ctx.me} history`)
     else o.skip('Old chats', `${ctx.me} history`)
   }
-  if ((readf(join(ctx.state, 'keep-awake.json')) ?? '').includes('"on":true')) o.ok('Stays awake while plugged in', `on WhatsApp: let my ${ctx.device} sleep`)
+  const aw = (() => { try { return JSON.parse(readf(join(ctx.state, 'keep-awake.json')) ?? '') } catch { return {} } })()
+  const awUntil = aw.on === true && ctx.win && Date.parse(aw.until ?? '') > Date.now() ? (await import('../lib/mac.ts')).clockWords(aw.until) : ''
+  if (aw.on === true && (!ctx.win || awUntil)) o.ok(awUntil ? `Stays awake until ${awUntil}` : 'Stays awake while plugged in', `on WhatsApp: let my ${ctx.device} sleep`)
   else o.skip('Sleeps as usual', `on WhatsApp: keep my ${ctx.device} awake`)
   const al = readf(join(ctx.state, 'apps-last.json')) ?? ''
   if (al.includes('"source":"login"')) {
