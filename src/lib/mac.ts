@@ -192,7 +192,7 @@ export const neverLinkedNote = (title: string) => `${title} isn't linked to What
 export const AWAKE_ON = 'Done. Your Mac stays awake while it is plugged in, so I can answer any time. The screen can still turn off. With the lid shut it still sleeps. Say let my Mac sleep to stop this.'
 /** Windows: on until a time, lid shut or not, plugged in or not (lfg's way). */
 export const awakeOnWin = (until: string, now = Date.now()) =>
-  `Done. Your PC stays awake until ${clockWords(until, now)}, with the lid shut too, plugged in or on battery, so I can answer any time. The screen can still turn off. Then it sleeps as usual again. Say let my PC sleep to stop sooner, or keep my PC awake for 6 hours for longer.`
+  `Done. Your PC stays awake until ${clockWords(until, now)}, with the lid shut too, plugged in or on battery, so I can answer any time. The screen stays on meanwhile (with it off, this PC would go to standby). Then it sleeps as usual again. Say let my PC sleep to stop sooner, or keep my PC awake for 6 hours for longer.`
 export const awakeEndingWin = (until: string, now = Date.now()) =>
   `Heads-up: your PC goes back to sleeping as usual at ${clockWords(until, now)}, and closing the lid will put it to sleep. Say keep my PC awake for 3 hours to keep it going.`
 export const AWAKE_ENDED = 'Your PC\'s keep-awake time is up: it sleeps as usual again, and closing the lid puts it to sleep. Say keep my PC awake for another 3 hours.'

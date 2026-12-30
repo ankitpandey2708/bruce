@@ -13,7 +13,7 @@ test('keep-awake is caffeinate on macOS and a sleep request on Windows, both tie
   assert.deepEqual(keepAwakeCommand(42, 'darwin'), ['/usr/bin/caffeinate', ['-s', '-w', '42']])
   const [cmd, args] = keepAwakeCommand(42, 'win32')
   assert.equal(cmd, 'powershell.exe')
-  assert.match(args.at(-1)!, /SetThreadExecutionState\(0x80000001\)/)
+  assert.match(args.at(-1)!, /SetThreadExecutionState\(0x80000003\)/)
   assert.match(args.at(-1)!, /Wait-Process -Id 42\b/)
 })
 
